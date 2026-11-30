@@ -25,8 +25,8 @@ async function until(cond: () => boolean, ms = 5000) {
 }
 
 describe('watch', () => {
-  test('on by default in the config', () => {
-    expect(defaultConfig().watch).toBe(true);
+  test('off by default; local and PR check intervals', () => {
+    expect('watch' in defaultConfig()).toBe(false);
     expect(LOCAL_INTERVAL_MS).toBe(1500);
     expect(PR_INTERVAL_MS).toBe(30_000);
   });
@@ -70,13 +70,13 @@ describe('watch', () => {
     expect(s.src.baseLabel).toBe('HEAD~1');
   });
 
-  test('--no-watch and --watch are accepted, together they are an error', async () => {
+  test('--watch is accepted; --no-watch is not a flag', async () => {
     const dir = repo();
     const env = { ...process.env, RV_HOME: tempDir() };
-    const both = Bun.spawnSync(['bun', RV, 'diff', '--watch', '--no-watch', '--headless'], { cwd: dir, env });
-    expect(both.exitCode).toBe(1);
-    expect(both.stderr.toString()).toContain('cannot be combined');
-    for (const flag of ['--no-watch', '--watch']) {
+    const bad = Bun.spawnSync(['bun', RV, 'diff', '--no-watch', '--headless'], { cwd: dir, env });
+    expect(bad.exitCode).toBe(1);
+    expect(bad.stderr.toString()).toContain('unknown flag --no-watch');
+    for (const flag of ['--watch']) {
       const p = Bun.spawn(['bun', RV, 'diff', 'main', flag, '--headless', '--json'], { cwd: dir, env, stdout: 'pipe', stderr: 'pipe' });
       const reader = p.stdout.getReader();
       const { value } = await reader.read();

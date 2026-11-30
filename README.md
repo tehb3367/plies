@@ -29,7 +29,7 @@ bun run build                      # single binaries in dist/
 rv diff                 # review merge-base(origin/HEAD, HEAD)..HEAD
 rv diff main..feature   # or a..b, a...b, a single ref; -- paths to limit
 rv diff --worktree      # include uncommitted changes; --staged for the index
-rv diff --no-watch      # don't reload by itself when the diff changes
+rv diff --watch         # reload by itself when the diff changes
 rv pr 482               # review a GitHub PR (number or URL)
 ```
 
@@ -37,18 +37,17 @@ Then, in your agent (in the same repo): *"plan this review in rv"*. With the ski
 the diff with `rv review`, posts a plan with `rv stack set`, and answers your questions with `rv wait` and
 `rv reply`. Without an agent, rv still works: everything sits in one `Unstacked` layer in file order.
 
-## Live updates
+## Picking up new changes
 
-rv watches the diff and reloads by itself when it changes, so you can leave it open while you or your
-agent work: new commits show up, and with `--worktree` so do uncommitted edits and new files. Local
-sessions check every 1.5 seconds (less often if a diff is slow to compute); PR sessions check GitHub for
-new pushes every 30 seconds.
+Press `R` (or have your agent run `rv reload`) after code changes to reload the diff. With `--worktree`
+that includes uncommitted edits and new files. Plans, replies, notes and `rv navigate` from the agent
+appear immediately without a reload.
 
 The plan is kept across reloads. New changes land in an `Unplaced` layer with a "plan is stale" banner,
 reviewed marks stay on chunks that didn't change, and a chunk that changed again comes back unreviewed.
 
-Turn it off with `--no-watch` or `watch = false` in the config; `R` or `rv reload` then reloads by hand.
-Plans, replies, notes and `rv navigate` from the agent always appear immediately, watch or not.
+To have rv reload by itself, start it with `--watch`: local sessions check every 1.5 seconds (less often
+if a diff is slow to compute), PR sessions check GitHub for new pushes every 30 seconds.
 
 ## Keys
 
@@ -212,7 +211,6 @@ mismatch.
 theme = "synthwave-84"   # any bundled Shiki theme, or a path to a VS Code theme JSON
 transparent = false      # true: leave the terminal background unpainted
 learn = false            # true: start in learning mode (plain-language explanations)
-watch = true             # false: don't reload by itself (same as --no-watch)
 
 [asks]
 autoSend = false         # true: asks go to the agent as soon as you save them

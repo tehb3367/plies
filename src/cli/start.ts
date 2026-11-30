@@ -8,7 +8,7 @@ import { Session, type Resolver } from '../server/session.ts';
 import { startWatch } from '../server/watch.ts';
 import { flagBool, flagStr, parseArgs, rejectUnknown, type Parsed } from './args.ts';
 
-const BOOLS = ['staged', 'worktree', 'watch', 'no-watch', 'transparent', 'headless', 'json', 'learn'];
+const BOOLS = ['staged', 'worktree', 'watch', 'transparent', 'headless', 'json', 'learn'];
 const VALUES = ['theme', 'workspace', 'repos'];
 
 export function localOptionsFrom(p: Parsed): LocalOptions {
@@ -39,8 +39,6 @@ async function launch(
   makeSubmitter: SubmitterFactory | undefined,
   ui: UiRunner | null,
 ): Promise<number> {
-  // Checked before anything starts, so a bad combination exits cleanly.
-  if (flagBool(p, 'watch') && flagBool(p, 'no-watch')) throw new RvError('--watch and --no-watch cannot be combined');
   const config = loadConfig(src.repoRoot, {
     theme: flagStr(p, 'theme'),
     transparent: p.flags.has('transparent') ? flagBool(p, 'transparent') : undefined,
@@ -49,8 +47,8 @@ async function launch(
   const session = await Session.open(src, resolver, { autoSend: config.asks.autoSend, learning: config.learn });
   const submit = makeSubmitter?.(session);
   const server = startServer(session, { submit });
-  // Watching is on by default; --no-watch (or `watch = false` in the config) turns it off.
-  const watch = flagBool(p, 'no-watch') ? false : flagBool(p, 'watch') ? true : config.watch;
+  // Off unless asked for: R or `rv reload` refreshes by hand.
+  const watch = flagBool(p, 'watch');
   const stopWatch = watch ? startWatch(session) : () => {};
   session.bus.on((e) => {
     if (e.type === 'reload') {
