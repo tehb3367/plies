@@ -1,15 +1,14 @@
-import { createHash } from 'node:crypto';
 import { loadConfig, type Config } from '../core/config.ts';
 import { RvError, repoRootOf, resolveLocalSource, type LocalOptions } from '../core/git.ts';
-import { findWorkspace, resolveWorkspaceSource, sourceDiffText } from '../core/workspace.ts';
+import { findWorkspace, resolveWorkspaceSource } from '../core/workspace.ts';
 import { resolvePrSource } from '../core/github.ts';
-import { log } from '../core/paths.ts';
 import type { DiffSource } from '../core/types.ts';
 import { startServer, type RunningServer, type Submitter } from '../server/server.ts';
 import { Session, type Resolver } from '../server/session.ts';
+import { startWatch } from '../server/watch.ts';
 import { flagBool, flagStr, parseArgs, rejectUnknown, type Parsed } from './args.ts';
 
-const BOOLS = ['staged', 'worktree', 'watch', 'transparent', 'headless', 'json', 'learn'];
+const BOOLS = ['staged', 'worktree', 'watch', 'no-watch', 'transparent', 'headless', 'json', 'learn'];
 const VALUES = ['theme', 'workspace', 'repos'];
 
 export function localOptionsFrom(p: Parsed): LocalOptions {
@@ -32,30 +31,6 @@ export type StartContext = {
 
 export type UiRunner = (ctx: StartContext) => Promise<void>;
 
-async function diffHash(src: DiffSource): Promise<string> {
-  return createHash('sha1').update(src.base + src.head).update(await sourceDiffText(src)).digest('hex');
-}
-
-function startWatch(session: Session, resolver: Resolver): () => void {
-  let busy = false;
-  let last: string | null = null;
-  void diffHash(session.src).then((h) => (last = h));
-  const timer = setInterval(async () => {
-    if (busy) return;
-    busy = true;
-    try {
-      const src = await resolver();
-      const h = await diffHash(src);
-      if (last && h !== last) await session.reload();
-      last = h;
-    } catch (e) {
-      log(`watch: ${(e as Error).message}`);
-    } finally {
-      busy = false;
-    }
-  }, 1500);
-  return () => clearInterval(timer);
-}
 
 async function launch(
   src: DiffSource,
@@ -64,6 +39,8 @@ async function launch(
   makeSubmitter: SubmitterFactory | undefined,
   ui: UiRunner | null,
 ): Promise<number> {
+  // Checked before anything starts, so a bad combination exits cleanly.
+  if (flagBool(p, 'watch') && flagBool(p, 'no-watch')) throw new RvError('--watch and --no-watch cannot be combined');
   const config = loadConfig(src.repoRoot, {
     theme: flagStr(p, 'theme'),
     transparent: p.flags.has('transparent') ? flagBool(p, 'transparent') : undefined,
@@ -72,8 +49,9 @@ async function launch(
   const session = await Session.open(src, resolver, { autoSend: config.asks.autoSend, learning: config.learn });
   const submit = makeSubmitter?.(session);
   const server = startServer(session, { submit });
-  const watch = flagBool(p, 'watch');
-  const stopWatch = watch ? startWatch(session, resolver) : () => {};
+  // Watching is on by default; --no-watch (or `watch = false` in the config) turns it off.
+  const watch = flagBool(p, 'no-watch') ? false : flagBool(p, 'watch') ? true : config.watch;
+  const stopWatch = watch ? startWatch(session) : () => {};
   session.bus.on((e) => {
     if (e.type === 'reload') {
       // keep the registry entry's range current

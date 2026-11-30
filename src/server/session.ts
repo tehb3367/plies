@@ -83,9 +83,18 @@ export class Session {
     }
   }
 
-  /** Reload the diff, optionally pointing the session at a new range. */
+  /** The diff arguments set by the last `rv reload -- <args>`, if any. */
+  private reloadArgs: string[] | undefined;
+
+  /** Resolve the session's current range again (picks up new commits). */
+  resolveCurrent(): Promise<DiffSource> {
+    return this.resolver(this.reloadArgs);
+  }
+
+  /** Reload the diff, optionally pointing the session at a new range (which later reloads keep). */
   async reload(args?: string[]): Promise<void> {
-    const src = await this.resolver(args && args.length ? args : undefined);
+    if (args && args.length) this.reloadArgs = args;
+    const src = await this.resolveCurrent();
     await this.load(src);
     this.bus.emit({ type: 'reload' });
   }

@@ -47,6 +47,8 @@ export type Config = {
   transparent: boolean;
   /** Learning mode: plain-language explanations for people new to code. */
   learn: boolean;
+  /** Reload automatically when the diff changes (on by default; --no-watch turns it off). */
+  watch: boolean;
   asks: { autoSend: boolean };
   highlight: HighlightConfig;
   layout: { sidebarWidth: number; wrap: boolean };
@@ -60,6 +62,7 @@ export function defaultConfig(): Config {
     theme: DEFAULT_THEME,
     transparent: false,
     learn: false,
+    watch: true,
     asks: { autoSend: false },
     highlight: { ...DEFAULT_HIGHLIGHT, skip: [...DEFAULT_HIGHLIGHT.skip] },
     layout: { sidebarWidth: 34, wrap: false },
@@ -75,6 +78,7 @@ function apply(cfg: Config, raw: Raw, source: string): void {
   if (typeof raw.theme === 'string') cfg.theme = raw.theme;
   if (typeof raw.transparent === 'boolean') cfg.transparent = raw.transparent;
   if (typeof raw.learn === 'boolean') cfg.learn = raw.learn;
+  if (typeof raw.watch === 'boolean') cfg.watch = raw.watch;
   if (isObj(raw.asks) && typeof raw.asks.autoSend === 'boolean') cfg.asks.autoSend = raw.asks.autoSend;
   if (isObj(raw.highlight)) {
     const h = raw.highlight;

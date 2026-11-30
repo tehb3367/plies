@@ -5,7 +5,8 @@ import type { UiRunner, SubmitterFactory } from './start.ts';
 export const HELP = `rv ${VERSION} — review large PRs as agent-planned layers
 
 Open a review (human):
-  rv diff [range] [-- paths]   --staged --worktree --watch --theme <name> --transparent --learn
+  rv diff [range] [-- paths]   --staged --worktree --no-watch --theme <name> --transparent --learn
+                               (rv reloads by itself when the diff changes; --no-watch turns that off)
                                run in a folder of repos (or pass --workspace <dir|file.code-workspace>,
                                --repos be,fe) to review them all as one workspace
   rv pr <number or url>        same flags as rv diff
