@@ -1,13 +1,13 @@
 import { hunkStats } from '../core/diff.ts';
 import type { Comment, Hunk, Layer, Plan } from '../core/types.ts';
-import { UNPLACED_ID, UNSTACKED_ID } from '../core/types.ts';
+import { UNPLACED_ID, isUnstackedId } from '../core/types.ts';
 import { RISK_BLURB } from '../core/glossary.ts';
 import { TAB_WIDTH, flattenMarkdown, width, wrap } from './text.ts';
 
 /** A styled run of text. Colours are semantic roles resolved against the palette at render time. */
 export type Role =
   | 'fg' | 'muted' | 'gutter' | 'focus' | 'add' | 'del' | 'riskLow' | 'riskMed' | 'riskHigh'
-  | 'ask' | 'note' | 'review' | 'file' | 'hunk';
+  | 'ask' | 'note' | 'review' | 'file' | 'hunk' | 'repo';
 export type Seg = { text: string; role?: Role; bold?: boolean };
 
 export type Row =
@@ -58,6 +58,23 @@ export function isCollapsed(hunkId: string, reviewed: Record<string, string>, to
  */
 export function gutterWidth(numWidth: number, compact = false): number {
   return compact ? 1 + numWidth + 2 : 1 + numWidth + 1 + numWidth + 1 + 2;
+}
+
+/**
+ * A hunk's path as segments: in a workspace the repo name comes first as a coloured badge, then the
+ * path inside the repo (with the rename source, if any), shortened from the left to fit `max` cells.
+ */
+export function pathSegs(h: Hunk, max: number, bold: boolean): Seg[] {
+  const strip = (p: string) => (h.repo && p.startsWith(h.repo + '/') ? p.slice(h.repo.length + 1) : p);
+  const rest = h.oldPath ? `${strip(h.oldPath)} → ${strip(h.path)}` : strip(h.path);
+  if (!h.repo) return [{ text: Number.isFinite(max) ? shortenPath(rest, max) : rest, role: 'file', bold }];
+  const badge = h.repo;
+  const room = Number.isFinite(max) ? Math.max(4, max - width(badge) - 1) : Infinity;
+  return [
+    { text: badge, role: 'repo', bold: true },
+    { text: ' ' },
+    { text: Number.isFinite(room) ? shortenPath(rest, room) : rest, role: 'file', bold },
+  ];
 }
 
 /** Shorten a path from the left so it fits: "…/session/store.ts". */
@@ -166,11 +183,17 @@ export function buildRows(input: BuildInput): BuiltRows {
 
   // ---- layer card ----
   const cardText = (key: string, segs: Seg[]) => rows.push({ kind: 'text', key, segs, layerCard: true });
-  const isUnstacked = layer.id === UNSTACKED_ID;
+  const isUnstacked = isUnstackedId(layer.id);
   if (isUnstacked) {
-    cardText('card:title', [{ text: ' Unstacked', bold: true }, { text: ' · no plan yet', role: 'muted' }]);
-    for (const [i, l] of wrap('Every hunk in file order. Ask your agent to plan this review with the rv-review skill (rv skill path).', paneW - 2).entries())
-      cardText(`card:why${i}`, [{ text: ' ' + l, role: 'muted' }]);
+    const repo = layer.id.includes(':') ? layer.title : null;
+    cardText('card:title', [
+      ...(repo ? [{ text: ` ${repo}`, role: 'repo' as Role, bold: true }, { text: ' · unstacked', role: 'muted' as Role }] : [{ text: ' Unstacked', bold: true }]),
+      { text: ' · no plan yet', role: 'muted' },
+    ]);
+    const text = repo
+      ? `Every change in ${repo}, in file order. The other repos in this workspace are listed as their own layers. Ask your agent to plan this review across all of them with the rv-review skill.`
+      : 'Every hunk in file order. Ask your agent to plan this review with the rv-review skill (rv skill path).';
+    for (const [i, l] of wrap(text, paneW - 2).entries()) cardText(`card:why${i}`, [{ text: ' ' + l, role: 'muted' }]);
   } else {
     cardText('card:title', [
       { text: ` ${layer.id === UNPLACED_ID ? '' : layer.id + ' · '}${layer.title}`, bold: true },
@@ -253,7 +276,7 @@ export function buildRows(input: BuildInput): BuiltRows {
         segs: [
           { text: ' ' },
           { text: done ? '✓ ' : '▸ ', role: done ? 'riskLow' : 'muted' },
-          { text: compact ? shortenPath(h.path, Math.max(8, room)) : h.path, role: 'file' },
+          ...pathSegs(h, compact ? Math.max(8, room) : Infinity, false),
           { text: ` ${header}`, role: 'hunk' },
           { text: tail, role: 'muted' },
         ],
@@ -264,15 +287,13 @@ export function buildRows(input: BuildInput): BuiltRows {
     if (h.path !== prevPath) {
       const t = fileTotals.get(h.path)!;
       const stats = `  ${h.fileStatus}  +${t.added} −${t.removed}`;
-      const full = h.oldPath ? `${h.oldPath} → ${h.path}` : h.path;
-      const name = compact ? shortenPath(full, Math.max(8, paneW - 2 - width(stats))) : full;
       rows.push({
         kind: 'text',
         key: `f:${h.id}`,
         hunkId: h.id,
         segs: [
           { text: ' ' },
-          { text: name, role: 'file', bold: true },
+          ...pathSegs(h, compact ? Math.max(8, paneW - 2 - width(stats)) : Infinity, true),
           { text: `  ${h.fileStatus}  `, role: 'muted' },
           { text: `+${t.added}`, role: 'add' },
           { text: ' ' },

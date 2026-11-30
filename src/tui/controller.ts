@@ -5,7 +5,7 @@ import { groupFiles } from '../core/diff.ts';
 import { tokensForLine, type FileTokens } from '../core/highlight.ts';
 import type { Palette } from '../core/theme.ts';
 import type { Comment, Hunk, Layer } from '../core/types.ts';
-import { UNSTACKED_ID } from '../core/types.ts';
+import { isUnstackedId } from '../core/types.ts';
 import { hunkWordDiffs, type Range } from '../core/worddiff.ts';
 import type { NavigateTarget, SessionEvent } from '../server/bus.ts';
 import type { SubmitRequest, Submitter } from '../server/server.ts';
@@ -94,6 +94,15 @@ export class Controller {
     this.keymap = buildKeymap(deps.config.keys);
     this.unsub = deps.session.bus.on((e) => this.onEvent(e));
     this.prioritizeHighlight();
+    const skipped = deps.session.src.workspace?.skipped ?? [];
+    if (skipped.length) {
+      const first = skipped[0]!;
+      this.say(
+        `skipped ${skipped.map((x) => x.name).join(', ')}: ${first.reason.split('\n')[0]}${skipped.length > 1 ? ' (rv review --json lists every reason)' : ''}`,
+        'riskMed',
+        10000,
+      );
+    }
   }
 
   dispose(): void {
@@ -324,7 +333,7 @@ export class Controller {
         const id = this.layer?.id;
         this.invalidate();
         const idx = this.layers.findIndex((l) => l.id === id);
-        this.openLayer(idx >= 0 && id !== UNSTACKED_ID ? idx : 0, false);
+        this.openLayer(idx >= 0 && !isUnstackedId(id ?? '') ? idx : 0, false);
         this.say(`agent posted a plan: ${this.session.view.title}`, 'riskLow');
         return;
       }
@@ -621,6 +630,10 @@ export class Controller {
   }
 
   openSubmit(): void {
+    if (this.session.src.workspace) {
+      this.say("workspace reviews can't be submitted to GitHub in one go — press E to export markdown, or run rv pr inside a repo", 'riskMed', 6000);
+      return;
+    }
     if (!this.deps.submit || this.session.src.prNumber === undefined) {
       this.say("local ranges can't be submitted to GitHub — press E to export markdown instead", 'riskMed', 5000);
       return;
@@ -739,10 +752,14 @@ export class Controller {
     }
     if (row.key.startsWith('f:') && row.hunkId) {
       const h = s.hunkMap.get(row.hunkId)!;
-      return { title: 'file', lines: [explainFileType(h.path), explainFileStatus(h.fileStatus, h.oldPath)] };
+      const ws = s.src.workspace;
+      const inRepo = h.repo && ws
+        ? [`This file is in the ${h.repo} repository, one of ${ws.repos.length} in this workspace (${ws.repos.map((r) => r.name).join(', ')}). Each repository is its own project with its own history.`]
+        : [];
+      return { title: 'file', lines: [...inRepo, explainFileType(h.path), explainFileStatus(h.fileStatus, h.oldPath)] };
     }
     if (row.layerCard) {
-      if (l.id === UNSTACKED_ID)
+      if (isUnstackedId(l.id))
         return {
           title: 'getting started',
           lines: [

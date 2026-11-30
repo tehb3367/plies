@@ -266,4 +266,40 @@ ok "L turns learning mode off"
 keys "$TMUX_L" q
 tmux kill-session -t "$TMUX_L" 2>/dev/null || true
 
+# ---- 13. multi-repo workspace ----
+say "13. a folder of repos (be, fe, config) reviewed as one workspace"
+WS="$WORK/ws/proj"
+bun "$ROOT/test/fixtures/workspace.ts" "$WS" >/dev/null
+TMUX_W="rv-e2e-w-$$"
+tmux new-session -d -s "$TMUX_W" -x 140 -y 40 -c "$WS" \
+  "env PATH='$PATH' RV_HOME='$RV_HOME' XDG_CACHE_HOME='$XDG_CACHE_HOME' XDG_CONFIG_HOME='$XDG_CONFIG_HOME' COLORTERM=truecolor rv diff 2>'$WORK/rv-w.err'; sleep 600"
+TMUX_A="$TMUX_W"
+wait_live "$WS"
+wait_for "$TMUX_W" "workspace proj (3 repos)"
+for t in "Repos" "be" "config" "fe" "be src/api.ts"; do
+  capture "$TMUX_W" | grep -qF "$t" || die "workspace view is missing \"$t\""
+done
+ok "one unstacked layer per repo, with repo badges on file rows"
+(cd "$WS/fe/src" && bun "$ROOT/test/e2e/fake-agent.ts" plan-workspace) || die "workspace plan failed"
+wait_for "$TMUX_W" "Cache user lookups across the stack"
+wait_for "$TMUX_W" "config cache.yaml"
+keys "$TMUX_W" ']'
+wait_for "$TMUX_W" "be src/api.ts"
+ok "an agent inside one repo planned layers across all three"
+keys "$TMUX_W" n space
+sleep 0.3
+[[ "$(cd "$WS" && rv status --json | python3 -c 'import json,sys;print(sum(l["reviewed"] for l in json.load(sys.stdin)["layers"]))')" == 1 ]] || die "workspace status should report 1 reviewed"
+keys "$TMUX_W" q
+deadline=$((SECONDS + 10))
+until [[ "$(cd "$WS" && rv session list --json)" == "[]" ]]; do ((SECONDS < deadline)) || die "workspace session did not exit"; sleep 0.1; done
+tmux kill-session -t "$TMUX_W" 2>/dev/null || true
+tmux new-session -d -s "$TMUX_W" -x 140 -y 40 -c "$WS" \
+  "env PATH='$PATH' RV_HOME='$RV_HOME' XDG_CACHE_HOME='$XDG_CACHE_HOME' XDG_CONFIG_HOME='$XDG_CONFIG_HOME' COLORTERM=truecolor rv diff 2>'$WORK/rv-w.err'; sleep 600"
+wait_live "$WS"
+wait_for "$TMUX_W" "Cache user lookups across the stack"
+wait_for "$TMUX_W" "1/3 hunks"
+ok "the workspace plan and reviewed marks are restored on restart"
+keys "$TMUX_W" q
+tmux kill-session -t "$TMUX_W" 2>/dev/null || true
+
 printf '\n\033[32mall %d e2e checks passed\033[0m\n' "$PASS"

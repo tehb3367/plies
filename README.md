@@ -67,6 +67,41 @@ the diff with `rv review`, posts a plan with `rv stack set`, and answers your qu
 In the comment editor: `Enter` saves, `Ctrl-j` adds a newline, `Ctrl-e` opens `$EDITOR`, `Esc` cancels.
 Mouse: the wheel scrolls the pane under the pointer, and clicking a layer opens it.
 
+## Multi-repo workspaces
+
+If a project lives in several repos side by side (say `be/`, `fe/` and `config/` in one folder, the way a
+VS Code multi-root workspace holds them), run rv from that folder:
+
+```sh
+cd ~/code/myproject        # holds be/, fe/, config/
+rv diff                    # every repo, each against its own default branch
+rv diff --worktree         # include uncommitted changes in every repo
+rv diff main..HEAD         # the same range in every repo
+rv diff -- be/src fe       # only be/src and all of fe
+rv diff --repos be,fe      # only some repos
+rv diff --workspace ~/code/myproject.code-workspace
+```
+
+- rv notices it isn't inside a git repo and reviews the repos below it (one level down, or two if the
+  first level has none). If the folder has a single `.code-workspace` file, its `folders` (and their
+  names) are used instead; `--workspace <dir or file>` picks one explicitly.
+- File paths carry the repo name as a coloured badge (`be src/api.ts`). Without a plan, the layers pane
+  lists one layer per repo. With the skill, the agent plans **across** repos (config, then backend, then
+  frontend) so a change and the code that depends on it sit in neighbouring layers.
+- Agent commands work from the workspace folder or from inside any of its repos.
+- A repo whose range can't be resolved (for example no `main` and no `origin/HEAD`) is skipped with a
+  notice; `rv review --json` lists why. The review state lives in `~/.rv/workspaces/`.
+- Workspace reviews export to markdown (`E`); to post to GitHub, run `rv pr` inside the repo that has the PR.
+
+Per-workspace settings go in a `.rv.toml` in the workspace folder:
+
+```toml
+[workspace]
+repos = ["be", "fe", "config"]        # optional: only these
+[workspace.ranges]
+config = "origin/release..HEAD"       # optional: a different range for one repo
+```
+
 ## Small screens and phones
 
 rv adapts to the terminal size, so it works over SSH from a phone (Termius, Blink, a mobile terminal app):
@@ -189,7 +224,7 @@ quantized to the 256-colour palette.
 
 - `~/.rv/sessions/<id>.json`: registry of live sessions (port and token, mode 0600, removed on exit).
 - `<git dir>/rv/<key>.json`: saved plan, reviewed marks and comments, restored when you reopen the same
-  range or PR.
+  range or PR (`~/.rv/workspaces/<id>/rv/` for multi-repo workspaces).
 - `~/.cache/rv/tokens/`: highlighting cache.
 - `~/.rv/rv.log`: diagnostics (grammar failures, worker errors).
 

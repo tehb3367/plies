@@ -158,6 +158,7 @@ export function startServer(session: Session, opts: ServerOptions = {}): Running
     base: src.base,
     head: src.headMode === 'commit' ? src.head : src.headLabel,
     ...(src.prNumber !== undefined ? { prNumber: src.prNumber } : {}),
+    ...(src.workspace ? { repos: src.workspace.repos.map((r) => r.src.repoRoot) } : {}),
     startedAt: new Date().toISOString(),
     version: VERSION,
   };

@@ -30,6 +30,8 @@ export function roleColor(role: Role | undefined, p: Palette): string | undefine
     case 'ask':
     case 'hunk':
       return p.askBorder;
+    case 'repo':
+      return p.noteBorder;
     case 'note':
       return p.noteBorder;
     case 'review':

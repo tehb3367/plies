@@ -51,6 +51,8 @@ export type Config = {
   highlight: HighlightConfig;
   layout: { sidebarWidth: number; wrap: boolean };
   keys: Record<KeyAction, string>;
+  /** Multi-repo workspaces (read from the workspace folder's .rv.toml). */
+  workspace: { repos: string[]; ranges: Record<string, string> };
 };
 
 export function defaultConfig(): Config {
@@ -62,6 +64,7 @@ export function defaultConfig(): Config {
     highlight: { ...DEFAULT_HIGHLIGHT, skip: [...DEFAULT_HIGHLIGHT.skip] },
     layout: { sidebarWidth: 34, wrap: false },
     keys: { ...DEFAULT_KEYS },
+    workspace: { repos: [], ranges: {} },
   };
 }
 
@@ -82,6 +85,12 @@ function apply(cfg: Config, raw: Raw, source: string): void {
   if (isObj(raw.layout)) {
     if (typeof raw.layout.sidebarWidth === 'number') cfg.layout.sidebarWidth = Math.max(16, Math.floor(raw.layout.sidebarWidth));
     if (typeof raw.layout.wrap === 'boolean') cfg.layout.wrap = raw.layout.wrap;
+  }
+  if (isObj(raw.workspace)) {
+    const w = raw.workspace;
+    if (Array.isArray(w.repos)) cfg.workspace.repos = w.repos.filter((r): r is string => typeof r === 'string');
+    if (isObj(w.ranges))
+      for (const [k, v] of Object.entries(w.ranges)) if (typeof v === 'string' && v) cfg.workspace.ranges[k] = v;
   }
   if (isObj(raw.keys)) {
     for (const [k, v] of Object.entries(raw.keys)) {

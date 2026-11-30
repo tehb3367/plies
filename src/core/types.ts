@@ -22,6 +22,8 @@ export type Hunk = {
   lines: DiffLine[];
   /** True for binary, pure-rename, mode-only and empty-file pseudo-hunks. */
   pseudo?: boolean;
+  /** Workspace sessions: the repo this hunk belongs to. `path` then starts with `<repo>/`. */
+  repo?: string;
 };
 
 export type Risk = 'low' | 'med' | 'high';
@@ -85,6 +87,21 @@ export type DiffSource = {
   prNumber?: number;
   prUrl?: string;
   prRepo?: string;
+  /** Set for a multi-repo workspace session; each repo has its own source. */
+  workspace?: WorkspaceInfo;
+};
+
+export type WorkspaceRepo = { name: string; src: DiffSource };
+
+export type WorkspaceInfo = {
+  /** Display name: the folder or the .code-workspace file name. */
+  name: string;
+  root: string;
+  /** Where the workspace was read from: a folder scan or a VS Code .code-workspace file. */
+  from: 'folder' | 'code-workspace';
+  repos: WorkspaceRepo[];
+  /** Repos found but left out, with why (for example no default branch). */
+  skipped: { name: string; root: string; reason: string }[];
 };
 
 export type FileSummary = {
@@ -95,4 +112,9 @@ export type FileSummary = {
 };
 
 export const UNSTACKED_ID = 'Unstacked';
+
+/** Unstacked layers: `Unstacked`, or `Unstacked:<repo>` per repo in a workspace. */
+export function isUnstackedId(id: string): boolean {
+  return id === UNSTACKED_ID || id.startsWith(UNSTACKED_ID + ':');
+}
 export const UNPLACED_ID = 'Unplaced';

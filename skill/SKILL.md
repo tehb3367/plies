@@ -137,6 +137,25 @@ If an ask requests a code change, make it only if the user has allowed edits in 
 reply with the proposed patch in a fenced block. After editing files, run `rv reload --json` so the review
 picks up the change, then check `rv stack get --json` for new hunks.
 
+## Multi-repo workspaces
+
+A session can cover several repos at once (for example `be/`, `fe/` and `config/` in one project folder).
+You can tell from `rv review --json`: it has `"workspace": "<folder>"` and a `repos` list with each repo's
+`name`, `root` and `range`. In a workspace:
+
+- Every file path starts with its repo name (`be/src/api.ts`), and each file has a `repo` field. Hunk ids
+  are still unique across the whole workspace; use them exactly as given.
+- To read code beyond the patch, run git in that repo, with the path inside the repo:
+  `git -C <repos[].root> diff <base>..<head> -- src/api.ts` (base and head are in `repos`).
+- **Plan across repos, by feature.** Order layers so contracts come before their users: shared config,
+  schemas and API definitions first, then the backend that implements them, then the frontend that calls
+  them. Put a backend change and the frontend change that depends on it in adjacent layers with
+  `dependsOn`, and say in `why` how they connect ("the UI reads the `name` field added in L2").
+  Group (`group`) by feature or by repo, whichever reads better.
+- Without a plan, rv shows one `Unstacked:<repo>` layer per repo; these ids are not part of your plan.
+- `rv submit` doesn't apply to workspaces (each repo has its own PRs); `rv export --md` does.
+- `rv` commands find the workspace session from the workspace folder or from inside any of its repos.
+
 ## Learning mode
 
 The reviewer may be new to code. When `"learning": true` appears in `rv review`, `rv stack get`,

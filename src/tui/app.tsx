@@ -3,7 +3,7 @@ import { decodePasteBytes } from '@opentui/core';
 import { useKeyboard, useOnResize, usePaste, useTerminalDimensions } from '@opentui/react';
 import { useEffect, useReducer } from 'react';
 import type { KeyAction } from '../core/config.ts';
-import { UNSTACKED_ID } from '../core/types.ts';
+import { UNSTACKED_ID, isUnstackedId } from '../core/types.ts';
 import { Controller, SUBMIT_CHOICES } from './controller.ts';
 import { fitCells, renderLine, roleColor, segCells, type Cell } from './render.ts';
 import { riskRole, type Row } from './rows.ts';
@@ -54,7 +54,10 @@ function Header({ ctl }: { ctl: Controller }) {
   const p = ctl.palette;
   const s = ctl.session;
   const title = s.rec.hasPlan ? s.view.title : 'Unstacked';
-  const range = `${s.src.baseLabel}..${s.src.headLabel}`;
+  const ws = s.src.workspace;
+  const range = ws
+    ? `workspace ${ws.name} (${ws.repos.length} repo${ws.repos.length === 1 ? '' : 's'}${s.src.headMode === 'worktree' ? ', worktree' : s.src.headMode === 'index' ? ', staged' : ''})`
+    : `${s.src.baseLabel}..${s.src.headLabel}`;
   const pr = s.src.prNumber !== undefined ? ` · PR #${s.src.prNumber}` : '';
   const prog = ctl.progress;
   const compact = ctl.compact;
@@ -123,9 +126,9 @@ function Sidebar({ ctl, overlay }: { ctl: Controller; overlay: boolean }) {
     const current = i === ctl.layerIdx;
     const selected = focused && i === ctl.sideSel;
     const mark = done === total && total > 0 ? '✓' : current ? '▸' : ' ';
-    const risk = l.id === UNSTACKED_ID ? '' : l.risk;
+    const risk = isUnstackedId(l.id) ? '' : l.risk;
     const count = `${done}/${total}`;
-    const label = l.id === UNSTACKED_ID ? 'Unstacked' : `${l.id === 'Unplaced' ? '' : l.id + ' '}${l.title}`;
+    const label = l.id === UNSTACKED_ID ? 'Unstacked' : isUnstackedId(l.id) ? l.title : `${l.id === 'Unplaced' ? '' : l.id + ' '}${l.title}`;
     const tail = ` ${risk.padEnd(4)} ${count}`;
     const head = `${l.group ? ' ' : ''}${mark} `;
     const room = Math.max(4, inner - width(head) - width(tail));
@@ -185,12 +188,12 @@ function MainPane({ ctl }: { ctl: Controller }) {
   const h = ctl.paneHeight;
   const visible = rows.slice(ctl.scroll, ctl.scroll + h);
   const title =
-    l.id === UNSTACKED_ID ? ' Unstacked ' : ` ${l.id === 'Unplaced' ? '' : l.id + ' · '}${truncate(l.title, Math.max(10, ctl.paneWidth - 20))}  risk: ${l.risk} `;
+    l.id === UNSTACKED_ID ? ' Unstacked ' : isUnstackedId(l.id) ? ` ${l.title} · unstacked ` : ` ${l.id === 'Unplaced' ? '' : l.id + ' · '}${truncate(l.title, Math.max(10, ctl.paneWidth - 20))}  risk: ${l.risk} `;
   const filler = Math.max(0, h - visible.length);
   if (ctl.compact) {
     const prog = ctl.layerProgress(l);
-    const tail = l.id === UNSTACKED_ID ? ` ${prog.done}/${prog.total} ` : ` ${l.risk} ${prog.done}/${prog.total} `;
-    const head = l.id === UNSTACKED_ID ? ' Unstacked' : ` ${l.id === 'Unplaced' ? '' : l.id + ' '}${l.title}`;
+    const tail = isUnstackedId(l.id) ? ` ${prog.done}/${prog.total} ` : ` ${l.risk} ${prog.done}/${prog.total} `;
+    const head = l.id === UNSTACKED_ID ? ' Unstacked' : isUnstackedId(l.id) ? ` ${l.title}` : ` ${l.id === 'Unplaced' ? '' : l.id + ' '}${l.title}`;
     const bar = p.sidebarBg ?? p.bg;
     return (
       <box flexGrow={1} backgroundColor={p.bg} flexDirection="column"

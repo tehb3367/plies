@@ -1,3 +1,4 @@
+import { realpathSync } from 'node:fs';
 import { RvError, repoRootOf } from '../core/git.ts';
 import { listLive, type RegistryEntry } from '../core/registry.ts';
 import { VERSION } from '../version.ts';
@@ -13,10 +14,22 @@ export async function discover(sessionId?: string, cwd = process.cwd()): Promise
     return e;
   }
   const root = await repoRootOf(cwd);
-  const matches = root ? live.filter((e) => e.repoRoot === root) : [];
+  let here = cwd;
+  try {
+    here = realpathSync(cwd);
+  } catch {
+    /* keep cwd */
+  }
+  // Inside a repo: a session for that repo, or a workspace session that includes it.
+  // Elsewhere: a workspace session whose folder contains the current directory.
+  const matches = root
+    ? live.filter((e) => e.repoRoot === root || e.repos?.includes(root))
+    : live.filter((e) => e.repos && (here === e.repoRoot || here.startsWith(e.repoRoot + '/')));
   if (matches.length === 1) return matches[0]!;
   if (matches.length > 1) {
-    const list = matches.map((e) => `  ${e.id}  ${e.base.slice(0, 8)}..${e.head.slice(0, 8)}${e.prNumber ? `  PR #${e.prNumber}` : ''}`);
+    const list = matches.map(
+      (e) => `  ${e.id}  ${e.repos ? `workspace ${e.repoRoot}` : `${e.base.slice(0, 8)}..${e.head.slice(0, 8)}`}${e.prNumber ? `  PR #${e.prNumber}` : ''}`,
+    );
     throw new RvError(`several rv sessions are live for this repo, pick one with --session <id>:\n${list.join('\n')}`);
   }
   throw new RvError('no live rv session for this repo, start one with rv diff or rv pr', EXIT.noSession);

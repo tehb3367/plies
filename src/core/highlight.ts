@@ -5,6 +5,7 @@ import { createHighlighterCore, type HighlighterCore } from 'shiki/core';
 import { createJavaScriptRegexEngine } from 'shiki/engine/javascript';
 import { bundledLanguages, bundledLanguagesInfo, type BundledLanguage } from 'shiki';
 import { blobShas, readBlob } from './git.ts';
+import { locate } from './workspace.ts';
 import { cacheDir, log } from './paths.ts';
 import type { LoadedTheme } from './theme.ts';
 import type { DiffLine, DiffSource, FileStatus } from './types.ts';
@@ -357,9 +358,31 @@ export class HighlightEngine {
     const files = [...this.files.values()];
     const oldPaths = files.filter((f) => f.status !== 'added').map((f) => f.oldPath ?? f.path);
     const newPaths = files.filter((f) => f.status !== 'deleted').map((f) => f.path);
-    const [o, n] = await Promise.all([blobShas(this.src, 'old', oldPaths), blobShas(this.src, 'new', newPaths)]);
+    const [o, n] = await Promise.all([this.shasFor('old', oldPaths), this.shasFor('new', newPaths)]);
     this.shas = { old: o, new: n };
     return this.shas;
+  }
+
+  /** Blob SHAs keyed by display path. In a workspace each path is looked up in its own repo. */
+  private async shasFor(side: 'old' | 'new', paths: string[]): Promise<Map<string, string>> {
+    const groups = new Map<string, { src: DiffSource; items: { display: string; rel: string }[] }>();
+    for (const display of paths) {
+      const at = locate(this.src, display);
+      const g = groups.get(at.src.repoRoot) ?? { src: at.src, items: [] };
+      g.items.push({ display, rel: at.path });
+      groups.set(at.src.repoRoot, g);
+    }
+    const out = new Map<string, string>();
+    await Promise.all(
+      [...groups.values()].map(async (g) => {
+        const shas = await blobShas(g.src, side, g.items.map((i) => i.rel));
+        for (const i of g.items) {
+          const sha = shas.get(i.rel);
+          if (sha) out.set(i.display, sha);
+        }
+      }),
+    );
+    return out;
   }
 
   async highlightFile(file: HighlightFile): Promise<FileTokens> {
@@ -382,7 +405,8 @@ export class HighlightEngine {
         out[side] = cached;
         continue;
       }
-      const blob = await readBlob(this.src, side, p);
+      const at = locate(this.src, p);
+      const blob = await readBlob(at.src, side, at.path);
       if (!blob) {
         out[side] = null;
         continue;

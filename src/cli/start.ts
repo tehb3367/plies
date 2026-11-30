@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { loadConfig, type Config } from '../core/config.ts';
-import { RvError, loadDiffText, resolveLocalSource, type LocalOptions } from '../core/git.ts';
+import { RvError, repoRootOf, resolveLocalSource, type LocalOptions } from '../core/git.ts';
+import { findWorkspace, resolveWorkspaceSource, sourceDiffText } from '../core/workspace.ts';
 import { resolvePrSource } from '../core/github.ts';
 import { log } from '../core/paths.ts';
 import type { DiffSource } from '../core/types.ts';
@@ -9,7 +10,7 @@ import { Session, type Resolver } from '../server/session.ts';
 import { flagBool, flagStr, parseArgs, rejectUnknown, type Parsed } from './args.ts';
 
 const BOOLS = ['staged', 'worktree', 'watch', 'transparent', 'headless', 'json', 'learn'];
-const VALUES = ['theme'];
+const VALUES = ['theme', 'workspace', 'repos'];
 
 export function localOptionsFrom(p: Parsed): LocalOptions {
   return {
@@ -32,7 +33,7 @@ export type StartContext = {
 export type UiRunner = (ctx: StartContext) => Promise<void>;
 
 async function diffHash(src: DiffSource): Promise<string> {
-  return createHash('sha1').update(src.base + src.head).update(await loadDiffText(src)).digest('hex');
+  return createHash('sha1').update(src.base + src.head).update(await sourceDiffText(src)).digest('hex');
 }
 
 function startWatch(session: Session, resolver: Resolver): () => void {
@@ -78,6 +79,7 @@ async function launch(
       // keep the registry entry's range current
       server.entry.base = session.src.base;
       server.entry.head = session.src.headMode === 'commit' ? session.src.head : session.src.headLabel;
+      if (session.src.workspace) server.entry.repos = session.src.workspace.repos.map((r) => r.src.repoRoot);
     }
   });
   let shuttingDown = false;
@@ -110,10 +112,19 @@ export async function runDiff(argv: string[], ui: UiRunner | null): Promise<numb
   if (flagBool(p, 'staged') && flagBool(p, 'worktree')) throw new RvError('--staged and --worktree cannot be combined');
   const cwd = process.cwd();
   const base = localOptionsFrom(p);
+  const repoList = flagStr(p, 'repos')?.split(',').map((s) => s.trim()).filter(Boolean);
+  // A folder of repos (or a .code-workspace file) is reviewed as one multi-repo workspace session.
+  const wsArg = flagStr(p, 'workspace');
+  const found = await findWorkspace(cwd, wsArg, repoList);
+  if (!found && repoList) throw new RvError('--repos only applies to a workspace (a folder of repos or a .code-workspace file)');
+  if (found && !repoList) {
+    const only = loadConfig(found.root).workspace.repos;
+    if (only.length) found.repos = found.repos.filter((r) => only.includes(r.name));
+  }
   const resolver: Resolver = async (args) => {
-    if (!args) return resolveLocalSource(cwd, base);
-    const np = parseArgs(args, BOOLS);
-    return resolveLocalSource(cwd, localOptionsFrom(np));
+    const opts = args ? localOptionsFrom(parseArgs(args, BOOLS)) : base;
+    if (found) return resolveWorkspaceSource(found, { ...opts, ranges: loadConfig(found.root).workspace.ranges });
+    return resolveLocalSource(cwd, opts);
   };
   const src = await resolver();
   return launch(src, resolver, p, undefined, ui);
@@ -126,6 +137,8 @@ export async function runPr(argv: string[], ui: UiRunner | null, makeSubmitter?:
   rejectUnknown(p, [...BOOLS, ...VALUES]);
   const arg = p.positionals[0];
   if (!arg) throw new RvError('usage: rv pr <number or url>');
+  if (!(await repoRootOf(process.cwd())))
+    throw new RvError('rv pr reviews one GitHub PR, so run it inside that repo (cd into it first)');
   if (flagBool(p, 'staged')) throw new RvError('--staged does not apply to rv pr');
   const cwd = process.cwd();
   const resolver: Resolver = async (args) => {

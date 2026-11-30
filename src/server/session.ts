@@ -1,6 +1,6 @@
-import { groupFiles, hunkBody, hunkStats, parseDiff } from '../core/diff.ts';
+import { groupFiles, hunkBody, hunkStats } from '../core/diff.ts';
 import { exportMarkdown } from '../core/export.ts';
-import { loadDiffText } from '../core/git.ts';
+import { loadHunks } from '../core/workspace.ts';
 import { reconcilePlan, validatePlan, type Reconciled, type ValidationResult } from '../core/plan.ts';
 import { randomId } from '../core/registry.ts';
 import { StateStore, statePath } from '../core/state.ts';
@@ -67,8 +67,7 @@ export class Session {
   }
 
   private async load(src: DiffSource): Promise<void> {
-    const text = await loadDiffText(src);
-    const hunks = parseDiff(text);
+    const hunks = await loadHunks(src);
     if (!this.store || this.src.key !== src.key || this.src.gitDir !== src.gitDir) {
       this.store?.flush();
       this.store = new StateStore(statePath(src.gitDir, src.key), this.opts.debounceMs ?? 250);
@@ -136,6 +135,7 @@ export class Session {
         path: f.path,
         ...(f.oldPath ? { oldPath: f.oldPath } : {}),
         status: f.status,
+        ...(f.hunks[0]?.repo ? { repo: f.hunks[0].repo } : {}),
         hunks: f.hunks
           .filter((h) => (!allowed || allowed.has(h.id)) && (!opts.unreviewed || !reviewed[h.id]))
           .map((h) => {
@@ -153,8 +153,21 @@ export class Session {
     return {
       base: this.src.base,
       head: this.src.headMode === 'commit' ? this.src.head : this.src.headLabel,
-      range: `${this.src.baseLabel}..${this.src.headLabel}`,
+      range: this.src.workspace ? this.src.baseLabel : `${this.src.baseLabel}..${this.src.headLabel}`,
       learning: this.learning,
+      ...(this.src.workspace
+        ? {
+            workspace: this.src.workspace.root,
+            repos: this.src.workspace.repos.map((r) => ({
+              name: r.name,
+              root: r.src.repoRoot,
+              range: `${r.src.baseLabel}..${r.src.headLabel}`,
+              base: r.src.base,
+              head: r.src.headMode === 'commit' ? r.src.head : r.src.headLabel,
+            })),
+            ...(this.src.workspace.skipped.length ? { skipped: this.src.workspace.skipped } : {}),
+          }
+        : {}),
       ...(this.src.prNumber !== undefined ? { prNumber: this.src.prNumber } : {}),
       files,
     };
@@ -189,7 +202,10 @@ export class Session {
   }
 
   exportMarkdown(): string {
-    const plan = this.rec.hasPlan ? this.view : { ...this.view, title: `${this.src.baseLabel}..${this.src.headLabel}` };
+    const fallback = this.src.workspace
+      ? `workspace ${this.src.workspace.name} (${this.src.workspace.repos.map((r) => r.name).join(', ')})`
+      : `${this.src.baseLabel}..${this.src.headLabel}`;
+    const plan = this.rec.hasPlan ? this.view : { ...this.view, title: fallback };
     return exportMarkdown(plan, this.hunks, this.state.comments, this.state.reviewed);
   }
 

@@ -58,4 +58,20 @@ if (cmd === 'plan') {
     const r = await rv(['reply', '--to', ask.id, '--body', 'This line brings in tools from another file, like borrowing a book.', '--json']);
     if (r.code !== 0) fail(`reply failed: ${r.err}`);
   }
+} else if (cmd === 'plan-workspace') {
+  const review = await rv(['review', '--json']);
+  if (review.code !== 0 || !review.json.workspace) fail(`expected a workspace review: ${review.out}${review.err}`);
+  const ids = (repo: string) => (review.json.files as { repo: string; hunks: { id: string }[] }[]).filter((f) => f.repo === repo).flatMap((f) => f.hunks.map((h) => h.id));
+  const plan = {
+    version: 1,
+    title: 'Cache user lookups across the stack',
+    layers: [
+      { id: 'L1', group: 'Config', title: 'Turn the cache on', why: 'Enables the cache with a 60 s TTL.', risk: 'med', hunks: ids('config') },
+      { id: 'L2', group: 'Backend', title: 'Cached getUser', why: 'Wraps the user lookup in the cache.', risk: 'high', dependsOn: ['L1'], hunks: ids('be') },
+      { id: 'L3', group: 'Frontend', title: 'Show the user name', why: 'Renders the name from the new hook.', risk: 'low', dependsOn: ['L2'], hunks: ids('fe') },
+    ],
+  };
+  const r = await rv(['stack', 'set', '--stdin', '--json'], JSON.stringify(plan));
+  if (r.code !== 0) fail(`workspace plan rejected: ${r.out}${r.err}`);
+  console.log(`workspace plan accepted across ${review.json.repos.length} repos`);
 } else fail(`unknown command ${cmd}`);

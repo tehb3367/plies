@@ -6,6 +6,8 @@ export const HELP = `rv ${VERSION} — review large PRs as agent-planned layers
 
 Open a review (human):
   rv diff [range] [-- paths]   --staged --worktree --watch --theme <name> --transparent --learn
+                               run in a folder of repos (or pass --workspace <dir|file.code-workspace>,
+                               --repos be,fe) to review them all as one workspace
   rv pr <number or url>        same flags as rv diff
   rv reload [-- <diff args>]   reload the open session, optionally with a new range
 

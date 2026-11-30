@@ -133,6 +133,23 @@ export function validatePlan(input: unknown, hunks: Hunk[]): ValidationResult {
 }
 
 export function unstackedPlan(hunks: Hunk[]): Plan {
+  // Workspace sessions: one unstacked layer per repo, in the order the repos were listed.
+  if (hunks.some((h) => h.repo)) {
+    const repos: string[] = [];
+    for (const h of hunks) if (h.repo && !repos.includes(h.repo)) repos.push(h.repo);
+    return {
+      version: 1,
+      title: 'Unstacked',
+      layers: repos.map((r) => ({
+        id: `${UNSTACKED_ID}:${r}`,
+        group: 'Repos',
+        title: r,
+        why: '',
+        risk: 'low' as const,
+        hunks: hunks.filter((h) => h.repo === r).map((h) => h.id),
+      })),
+    };
+  }
   return {
     version: 1,
     title: 'Unstacked',

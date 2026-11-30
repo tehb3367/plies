@@ -308,3 +308,42 @@ describe('learning mode', () => {
     expect(text()).toContain('Risk (high):');
   });
 });
+
+describe('multi-repo workspace', () => {
+  test('one unstacked layer per repo, repo badges on file rows, and workspace-specific messages', async () => {
+    const { makeWorkspace } = await import('../fixtures/workspace.ts');
+    const { findWorkspace, resolveWorkspaceSource } = await import('../../src/core/workspace.ts');
+    const { tempDir } = await import('../helpers.ts');
+    const { join } = await import('node:path');
+    const root = makeWorkspace(join(tempDir('rv-ws-'), 'proj'));
+    const found = (await findWorkspace(root))!;
+    const resolver = () => resolveWorkspaceSource(found, {});
+    const s = await Session.open(await resolver(), resolver, { debounceMs: 5, learning: true });
+    const { theme } = await loadTheme('synthwave-84');
+    const c = new Controller({
+      session: s,
+      config: defaultConfig(),
+      palette: derivePalette(theme, { truecolor: true }),
+      copy: () => {},
+      runEditor: async () => null,
+      prioritize: () => {},
+      quit: () => {},
+    });
+    c.resize(120, 40);
+    expect(c.layers.map((l) => l.title)).toEqual(['be', 'config', 'fe']);
+    const file = c.rows.rows.find((r) => r.kind === 'text' && r.key.startsWith('f:'))!;
+    expect(file.kind === 'text' && file.segs.slice(1, 4).map((x) => [x.text, x.role])).toEqual([
+      ['be', 'repo'],
+      [' ', undefined],
+      ['src/api.ts', 'file'],
+    ]);
+    c.cursor = c.rows.rows.indexOf(file);
+    expect(c.explainCursor().lines[0]).toContain('This file is in the be repository, one of 3 in this workspace');
+    c.handleKey({ name: 'p', ctrl: false, meta: false, shift: true, sequence: 'P' });
+    expect(c.flash!.text).toContain("workspace reviews can't be submitted");
+    c.handleKey({ name: ']', ctrl: false, meta: false, shift: false, sequence: ']' });
+    expect(c.layer.id).toBe('Unstacked:config');
+    expect(s.exportMarkdown()).toContain('# Review: workspace proj (be, config, fe)');
+    c.dispose();
+  });
+});

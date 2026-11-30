@@ -88,8 +88,13 @@ function newBlock(): FileBlock {
   return { isNew: false, isDeleted: false, isRename: false, isCopy: false, isBinary: false, hunks: [] };
 }
 
+export type ParseOptions = {
+  /** Workspace sessions: the repo name, prefixed to every path as `<repo>/` and stored on each hunk. */
+  repo?: string;
+};
+
 /** Parse unified diff text (as produced by `git diff` or `gh pr diff`) into hunks with stable IDs. */
-export function parseDiff(text: string): Hunk[] {
+export function parseDiff(text: string, opts: ParseOptions = {}): Hunk[] {
   const lines = text.split('\n');
   if (lines.length > 0 && lines[lines.length - 1] === '') lines.pop();
   const blocks: FileBlock[] = [];
@@ -207,7 +212,16 @@ export function parseDiff(text: string): Hunk[] {
     }
     i++;
   }
-  return buildHunks(blocks);
+  if (opts.repo) {
+    const pre = opts.repo + '/';
+    for (const b of blocks) {
+      if (b.oldPath !== undefined) b.oldPath = pre + b.oldPath;
+      if (b.newPath !== undefined) b.newPath = pre + b.newPath;
+    }
+  }
+  const hunks = buildHunks(blocks);
+  if (opts.repo) for (const h of hunks) h.repo = opts.repo;
+  return hunks;
 }
 
 function statusOf(b: FileBlock): FileStatus {

@@ -12,6 +12,8 @@ export type RegistryEntry = {
   base: string;
   head: string;
   prNumber?: number;
+  /** Workspace sessions: the root of every repo in the workspace (repoRoot is the workspace folder). */
+  repos?: string[];
   startedAt: string;
   version: string;
 };
