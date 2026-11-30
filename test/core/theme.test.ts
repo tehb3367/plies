@@ -14,8 +14,9 @@ describe('theme palette', () => {
     expect(p.riskHigh).toBe('#fe4450');
     expect(p.askBorder).toBe('#03edf9');
     expect(p.noteBorder).toBe('#ff7edb');
-    // focusBorder (#1f212b) is invisible on the background, so tab.activeBorder is used.
-    expect(p.focus).toBe('#880088');
+    // focusBorder (#1f212b) and tab.activeBorder (#880088) are too dark to read on the background,
+    // so the next fallback, terminal.ansiMagenta, is used.
+    expect(p.focus).toBe('#ff7edb');
     // editorLineNumber.foreground #ffffff73 composited over the background
     expect(p.gutter).toBe(composite('#ffffff73', parseHex('#262335')!)!);
     // insertedTextBackground #0beb9935 is composited, never passed through with alpha

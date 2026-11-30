@@ -157,6 +157,7 @@ function Sidebar({ ctl, overlay }: { ctl: Controller; overlay: boolean }) {
       border
       borderColor={focused ? p.focus : p.muted}
       title=" Layers "
+      titleColor={p.fg}
       backgroundColor={bg}
       flexDirection="column"
       {...(overlay ? { position: 'absolute' as const, left: 0, top: 1, zIndex: 10 } : {})}
@@ -223,6 +224,7 @@ function MainPane({ ctl }: { ctl: Controller }) {
       border
       borderColor={ctl.focus === 'main' ? p.focus : p.muted}
       title={title}
+      titleColor={p.fg}
       backgroundColor={p.bg}
       flexDirection="column"
       onMouseScroll={(e) => e.scroll && ctl.wheel('main', e.scroll.direction === 'down' ? 'down' : 'up')}
@@ -258,7 +260,7 @@ function EditorBox({ ctl }: { ctl: Controller }) {
   const shown = lines.slice(start, start + maxLines);
   const color = ed.mode === 'ask' ? p.askBorder : p.reviewBorder;
   return (
-    <box height={ctl.editorHeight} border borderColor={color} title={title} backgroundColor={p.bg} flexDirection="column">
+    <box height={ctl.editorHeight} border borderColor={color} title={title} titleColor={p.fg} backgroundColor={p.bg} flexDirection="column">
       {shown.map((l, i) => {
         const a = l.indexOf('\u0000');
         const b = l.indexOf('\u0001');
@@ -317,7 +319,7 @@ function LearnPanel({ ctl }: { ctl: Controller }) {
     );
   }
   return (
-    <box height={h} border borderColor={p.askBorder} title={truncate(title, ctl.width - 4)} backgroundColor={bg} flexDirection="column">
+    <box height={h} border borderColor={p.askBorder} title={truncate(title, ctl.width - 4)} titleColor={p.askBorder} backgroundColor={bg} flexDirection="column">
       {shown.map((l, i) => (
         <Line key={i} cells={fitCells(l, ctl.width - 2, bg)} />
       ))}
@@ -376,6 +378,7 @@ function CenterBox({ ctl, title, lines, color, scroll = 0 }: { ctl: Controller; 
       border
       borderColor={color}
       title={title}
+      titleColor={p.fg}
       backgroundColor={p.sidebarBg ?? p.bg}
       flexDirection="column"
     >

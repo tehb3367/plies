@@ -198,12 +198,13 @@ export function derivePalette(theme: ThemeRegistration, opts: PaletteOptions = {
     return q(toHex(mix(base, bgRgb, alpha)))!;
   };
 
-  // focusBorder first, then tab.activeBorder, then magenta; skip a candidate that is invisible on the background.
+  // focusBorder first, then tab.activeBorder, then magenta. A candidate below 3:1 contrast with the background
+  // (the WCAG minimum for interface elements) is skipped, since it is used for titles and markers too.
   let focus = q(composite('#000000', bgRgb))!;
   for (const cand of [colors.focusBorder, colors['tab.activeBorder'], colors['terminal.ansiMagenta'], ANSI.magenta]) {
     const solid = composite(cand, bgRgb);
     const rgb = parseHex(solid);
-    if (solid && rgb && contrast(rgb, bgRgb) >= 1.5) {
+    if (solid && rgb && contrast(rgb, bgRgb) >= 3) {
       focus = q(solid)!;
       break;
     }
