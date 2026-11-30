@@ -152,6 +152,11 @@ You can tell from `rv review --json`: it has `"workspace": "<folder>"` and a `re
   them. Put a backend change and the frontend change that depends on it in adjacent layers with
   `dependsOn`, and say in `why` how they connect ("the UI reads the `name` field added in L2").
   Group (`group`) by feature or by repo, whichever reads better.
+- **One change that spans repos is one layer.** If a field, function or variable is renamed or reshaped in
+  the backend and every place the frontend (or config) uses it changes with it, put all of those hunks,
+  from every repo, in the same layer, so the reviewer can check that each use moved together. This
+  applies even to a pure rename: keep cross-repo renames together rather than splitting them per repo.
+  Unrelated changes in the same repos get their own layers.
 - Without a plan, rv shows one `Unstacked:<repo>` layer per repo; these ids are not part of your plan.
 - `rv submit` doesn't apply to workspaces (each repo has its own PRs); `rv export --md` does.
 - `rv` commands find the workspace session from the workspace folder or from inside any of its repos.
