@@ -21,7 +21,7 @@ const OUT = join(DIST, 'npm');
 const NAME = 'plies';
 const VERSION = root.version;
 const DESCRIPTION = root.description;
-const REPOSITORY = { type: 'git', url: 'git+https://github.com/tehb3367/rv.git' };
+const REPOSITORY = { type: 'git', url: 'git+https://github.com/tehb3367/plies.git' };
 
 export const PLATFORMS = [
   { os: 'darwin', cpu: 'arm64', binary: 'plies-darwin-arm64' },
@@ -117,7 +117,7 @@ function build(): string[] {
     description: DESCRIPTION,
     keywords: ['code-review', 'pull-request', 'diff', 'tui', 'terminal', 'agent', 'claude', 'git'],
     repository: REPOSITORY,
-    homepage: 'https://github.com/tehb3367/rv#readme',
+    homepage: 'https://github.com/tehb3367/plies#readme',
     bin: { plies: 'bin/plies.js' },
     files: ['bin/plies.js', 'README.md'],
     engines: { node: '>=18' },
