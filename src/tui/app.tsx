@@ -65,15 +65,15 @@ function Header({ ctl }: { ctl: Controller }) {
   const agent = compact ? (s.agentWaiting ? 'waiting ' : 'idle ') : `agent ${s.agentWaiting ? 'waiting' : 'idle'} `;
   const right = count + agent;
   const leftRoom = Math.max(4, ctl.width - width(right) - 1);
-  const full = compact ? ` rv · ${title}${pr}` : ` rv · ${title} · ${range}${pr}`;
+  const full = compact ? ` plies · ${title}${pr}` : ` plies · ${title} · ${range}${pr}`;
   const left = truncate(full, leftRoom);
   const gap = Math.max(1, ctl.width - width(left) - width(right));
   return (
     <Line
       cells={fitCells(
         [
-          { text: left.slice(0, 3), fg: p.focus, bg: p.bg, bold: true },
-          { text: left.slice(3), fg: p.fg, bg: p.bg },
+          { text: left.slice(0, 6), fg: p.focus, bg: p.bg, bold: true },
+          { text: left.slice(6), fg: p.fg, bg: p.bg },
           { text: ' '.repeat(gap), bg: p.bg },
           { text: count, fg: p.muted, bg: p.bg },
           { text: agent, fg: s.agentWaiting ? p.askBorder : p.muted, bg: p.bg, bold: s.agentWaiting },
@@ -349,7 +349,7 @@ const HELP: [KeyAction | string, string][] = [
   ['delete', 'delete a draft'],
   ['resolve', 'resolve a thread'],
   ['send', 'send all draft asks to the agent'],
-  ['export', 'export markdown (clipboard + <git dir>/rv/export.md)'],
+  ['export', 'export markdown (clipboard + <git dir>/plies/export.md)'],
   ['submit', 'submit the review to GitHub'],
   ['reload', 'reload the diff'],
   ['wrap', 'toggle line wrap'],
@@ -434,7 +434,7 @@ export function App({ ctl }: { ctl: Controller }) {
   usePaste((e) => ctl.editor && ctl.insertText(decodePasteBytes(e.bytes)));
   const p = ctl.palette;
   if (ctl.tooSmall) {
-    const msg = wrap(`rv needs at least 24×8, this terminal is ${ctl.width}×${ctl.height}. q quits.`, Math.max(1, ctl.width - 1));
+    const msg = wrap(`Too small: ${ctl.width}×${ctl.height}. plies needs at least 24×8. q quits.`, Math.max(1, ctl.width - 1));
     return (
       <box width={ctl.width} height={ctl.height} flexDirection="column" backgroundColor={p.bg}>
         {msg.slice(0, ctl.height).map((m, i) => (

@@ -17,7 +17,7 @@ import { makeWorkspace } from '../fixtures/workspace.ts';
 import { initRepo, sh, tempDir } from '../helpers.ts';
 
 function ws() {
-  return realpathSync(makeWorkspace(join(tempDir('rv-ws-'), 'proj')));
+  return realpathSync(makeWorkspace(join(tempDir('plies-ws-'), 'proj')));
 }
 
 describe('finding a workspace', () => {
@@ -28,7 +28,7 @@ describe('finding a workspace', () => {
   });
 
   test('looks one level deeper when the first level has no repos', () => {
-    const outer = tempDir('rv-ws-');
+    const outer = tempDir('plies-ws-');
     makeWorkspace(join(outer, 'clients'));
     expect(scanForRepos(outer).map((r) => r.name)).toEqual(['clients-be', 'clients-config', 'clients-fe']);
   });

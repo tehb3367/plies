@@ -40,7 +40,7 @@ export async function runTui(ctx: StartContext): Promise<void> {
     },
     runEditor: async (initial) => {
       const editor = process.env.VISUAL || process.env.EDITOR || 'vi';
-      const dir = mkdtempSync(join(tmpdir(), 'rv-edit-'));
+      const dir = mkdtempSync(join(tmpdir(), 'plies-edit-'));
       const file = join(dir, 'COMMENT.md');
       writeFileSync(file, initial);
       await renderer.suspend();

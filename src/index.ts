@@ -12,10 +12,10 @@ try {
   process.exitCode = code;
 } catch (e) {
   if (e instanceof RvError) {
-    process.stderr.write(`rv: ${e.message}\n`);
+    process.stderr.write(`plies: ${e.message}\n`);
     process.exitCode = e.exitCode;
   } else {
-    process.stderr.write(`rv: ${(e as Error).stack ?? String(e)}\n`);
+    process.stderr.write(`plies: ${(e as Error).stack ?? String(e)}\n`);
     process.exitCode = 1;
   }
 }

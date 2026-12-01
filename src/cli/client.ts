@@ -10,7 +10,7 @@ export async function discover(sessionId?: string, cwd = process.cwd()): Promise
   const live = listLive();
   if (sessionId) {
     const e = live.find((x) => x.id === sessionId);
-    if (!e) throw new RvError(`no live rv session with id ${sessionId}`, EXIT.noSession);
+    if (!e) throw new RvError(`no live plies session with id ${sessionId}`, EXIT.noSession);
     return e;
   }
   const root = await repoRootOf(cwd);
@@ -30,9 +30,9 @@ export async function discover(sessionId?: string, cwd = process.cwd()): Promise
     const list = matches.map(
       (e) => `  ${e.id}  ${e.repos ? `workspace ${e.repoRoot}` : `${e.base.slice(0, 8)}..${e.head.slice(0, 8)}`}${e.prNumber ? `  PR #${e.prNumber}` : ''}`,
     );
-    throw new RvError(`several rv sessions are live for this repo, pick one with --session <id>:\n${list.join('\n')}`);
+    throw new RvError(`several plies sessions are live for this repo, pick one with --session <id>:\n${list.join('\n')}`);
   }
-  throw new RvError('no live rv session for this repo, start one with rv diff or rv pr', EXIT.noSession);
+  throw new RvError('no live plies session for this repo, start one with plies diff or plies pr', EXIT.noSession);
 }
 
 export type CallResult<T> = { status: number; data: T };
@@ -56,12 +56,12 @@ export async function call<T = unknown>(
       signal: opts.timeoutMs ? AbortSignal.timeout(opts.timeoutMs) : undefined,
     });
   } catch (e) {
-    if ((e as Error).name === 'TimeoutError') throw new RvError('timed out talking to the rv session');
-    throw new RvError('the rv session is not responding (did it exit?)', EXIT.noSession);
+    if ((e as Error).name === 'TimeoutError') throw new RvError('timed out talking to the plies session');
+    throw new RvError('the plies session is not responding (did it exit?)', EXIT.noSession);
   }
-  if (res.status === 401) throw new RvError('the rv session rejected the token', EXIT.auth);
+  if (res.status === 401) throw new RvError('the plies session rejected the token', EXIT.auth);
   const v = res.headers.get(VERSION_HEADER);
-  if (v && v !== VERSION) throw new RvError(`version mismatch: this rv is ${VERSION}, the session is ${v}`, EXIT.auth);
+  if (v && v !== VERSION) throw new RvError(`version mismatch: this plies is ${VERSION}, the session is ${v}`, EXIT.auth);
   const text = await res.text();
   let data: unknown = text;
   try {

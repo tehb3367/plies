@@ -11,7 +11,7 @@ export function makeSubmitter(session: Session): Submitter {
   let inFlight = false;
   return async (req) => {
     const src = session.src;
-    if (src.prNumber === undefined) throw new RvError('local ranges cannot be submitted; use rv export --md');
+    if (src.prNumber === undefined) throw new RvError('local ranges cannot be submitted; use plies export --md');
     if (inFlight) throw new RvError('a submit is already in progress');
     inFlight = true;
     try {

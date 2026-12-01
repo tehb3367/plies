@@ -8,7 +8,7 @@ describe('StateStore', () => {
   test('debounces writes and writes atomically', async () => {
     const dir = tempDir();
     const p = statePath(dir, 'main..feat_x');
-    expect(p).toBe(join(dir, 'rv', 'main..feat_x.json'));
+    expect(p).toBe(join(dir, 'plies', 'main..feat_x.json'));
     const store = new StateStore(p, 50);
     store.update((s) => (s.reviewed.abc = '2026-01-01T00:00:00.000Z'));
     store.update((s) => (s.reviewed.def = '2026-01-01T00:00:00.000Z'));
@@ -18,7 +18,7 @@ describe('StateStore', () => {
     const saved = JSON.parse(readFileSync(p, 'utf8'));
     expect(Object.keys(saved.reviewed)).toEqual(['abc', 'def']);
     expect(saved.plan).toBeNull();
-    expect(readdirSync(join(dir, 'rv')).filter((f) => f.endsWith('.tmp'))).toEqual([]);
+    expect(readdirSync(join(dir, 'plies')).filter((f) => f.endsWith('.tmp'))).toEqual([]);
   });
 
   test('flush writes immediately and reload restores', () => {

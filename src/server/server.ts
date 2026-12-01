@@ -2,7 +2,7 @@ import { randomId, randomToken, removeEntry, writeEntry, type RegistryEntry } fr
 import { VERSION } from '../version.ts';
 import { Session, SessionError, parseLineAnchor, type LineAnchor } from './session.ts';
 
-export const VERSION_HEADER = 'X-Rv-Version';
+export const VERSION_HEADER = 'X-Plies-Version';
 
 export type SubmitRequest = { event?: 'COMMENT' | 'APPROVE' | 'REQUEST_CHANGES' | 'DRAFT'; includeAsks?: boolean };
 export type Submitter = (req: SubmitRequest) => Promise<{ url: string }>;
@@ -123,7 +123,7 @@ export async function route(session: Session, req: Request, opts: ServerOptions)
       return json({ ok: true, hunks: session.hunks.length, stale: session.rec.stale });
     }
     if (m === 'POST' && path === '/submit') {
-      if (!opts.submit) throw new SessionError('this session cannot be submitted to GitHub (local range); use rv export --md', 409);
+      if (!opts.submit) throw new SessionError('this session cannot be submitted to GitHub (local range); use plies export --md', 409);
       const b = await body(req);
       const ev = b.event;
       if (ev !== undefined && ev !== 'COMMENT' && ev !== 'APPROVE' && ev !== 'REQUEST_CHANGES' && ev !== 'DRAFT')
@@ -142,7 +142,7 @@ export function startServer(session: Session, opts: ServerOptions = {}): Running
   const server = Bun.serve({
     hostname: '127.0.0.1',
     port: opts.port ?? 0,
-    idleTimeout: 0, // rv wait holds requests open for minutes
+    idleTimeout: 0, // plies wait holds requests open for minutes
     fetch: async (req) => {
       if (!tokenOk(req, token)) return json({ ok: false, error: 'bad token' }, 401);
       return route(session, req, opts);

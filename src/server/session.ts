@@ -83,7 +83,7 @@ export class Session {
     }
   }
 
-  /** The diff arguments set by the last `rv reload -- <args>`, if any. */
+  /** The diff arguments set by the last `plies reload -- <args>`, if any. */
   private reloadArgs: string[] | undefined;
 
   /** Resolve the session's current range again (picks up new commits). */

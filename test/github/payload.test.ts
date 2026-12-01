@@ -50,7 +50,7 @@ describe('GitHub review payload', () => {
     ]);
     expect(postedIds).toHaveLength(5);
     expect(payload.body).toContain('**Tidy things**');
-    expect(payload.body).toContain('Reviewed with rv: 1/3 hunks.');
+    expect(payload.body).toContain('Reviewed with plies: 1/3 hunks.');
     expect(payload.body).toContain('- L1 All (risk: low): 1/3 reviewed');
   });
 

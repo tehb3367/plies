@@ -98,7 +98,7 @@ export class Controller {
     if (skipped.length) {
       const first = skipped[0]!;
       this.say(
-        `skipped ${skipped.map((x) => x.name).join(', ')}: ${first.reason.split('\n')[0]}${skipped.length > 1 ? ' (rv review --json lists every reason)' : ''}`,
+        `skipped ${skipped.map((x) => x.name).join(', ')}: ${first.reason.split('\n')[0]}${skipped.length > 1 ? ' (plies review --json lists every reason)' : ''}`,
         'riskMed',
         10000,
       );
@@ -612,7 +612,7 @@ export class Controller {
   }
 
   exportPath(): string {
-    return join(this.session.src.gitDir, 'rv', 'export.md');
+    return join(this.session.src.gitDir, 'plies', 'export.md');
   }
 
   exportMarkdown(): void {
@@ -631,7 +631,7 @@ export class Controller {
 
   openSubmit(): void {
     if (this.session.src.workspace) {
-      this.say("workspace reviews can't be submitted to GitHub in one go — press E to export markdown, or run rv pr inside a repo", 'riskMed', 6000);
+      this.say("workspace reviews can't be submitted to GitHub in one go — press E to export markdown, or run plies pr inside a repo", 'riskMed', 6000);
       return;
     }
     if (!this.deps.submit || this.session.src.prNumber === undefined) {
@@ -716,7 +716,7 @@ export class Controller {
     const waiting = this.session.agentWaiting;
     // Always a beginner question, even when learning mode is off.
     this.session.addHumanComment({ hunkId, line, kind: 'ask', body, send: true, learning: true });
-    this.say(waiting ? 'asked the agent to explain this' : 'explain request queued — it reaches the agent when it runs rv wait', 'riskLow');
+    this.say(waiting ? 'asked the agent to explain this' : 'explain request queued — it reaches the agent when it runs plies wait', 'riskLow');
   }
 
   /** What the learning panel says about the cursor row. */

@@ -55,7 +55,7 @@ export type Comment = {
   body: string;
   status: CommentStatus;
   createdAt: string;
-  /** Set once an ask has been handed to an agent through `rv wait`. */
+  /** Set once an ask has been handed to an agent through `plies wait`. */
   deliveredAt?: string;
   /** Set once a review comment has been posted to GitHub. */
   postedAt?: string;

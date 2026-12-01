@@ -9,12 +9,12 @@ import { makePrRepo } from '../fixtures/pr-repo.ts';
 import { tempDir } from '../helpers.ts';
 
 const RV = resolve(import.meta.dir, '../../src/index.ts');
-const home = tempDir('rv-home-');
+const home = tempDir('plies-home-');
 const fx = makePrRepo();
-const env = { ...process.env, RV_HOME: home, PATH: `${fx.binDir}:${process.env.PATH}`, RV_STUB_GH_LOG: fx.log, RV_STUB_GH_PR_JSON: fx.prJson };
+const env = { ...process.env, PLIES_HOME: home, PATH: `${fx.binDir}:${process.env.PATH}`, PLIES_STUB_GH_LOG: fx.log, PLIES_STUB_GH_PR_JSON: fx.prJson };
 let proc: ReturnType<typeof Bun.spawn>;
 
-async function rv(args: string[], stdin?: string) {
+async function plies(args: string[], stdin?: string) {
   const p = Bun.spawn(['bun', RV, ...args], { cwd: fx.clone, env, stdin: stdin ? Buffer.from(stdin) : 'ignore', stdout: 'pipe', stderr: 'pipe' });
   const [out, err, code] = await Promise.all([new Response(p.stdout).text(), new Response(p.stderr).text(), p.exited]);
   let json: any;
@@ -25,32 +25,32 @@ async function rv(args: string[], stdin?: string) {
 beforeAll(async () => {
   proc = Bun.spawn(['bun', RV, 'pr', '7', '--headless', '--json'], { cwd: fx.clone, env, stdout: 'pipe', stderr: 'pipe' });
   for (let i = 0; i < 100; i++) {
-    const r = await rv(['session', 'list', '--json']);
+    const r = await plies(['session', 'list', '--json']);
     if (r.json?.length) return;
     await Bun.sleep(100);
   }
-  throw new Error('rv pr did not start');
+  throw new Error('plies pr did not start');
 });
 
 afterAll(() => proc.kill());
 
-test('rv pr fetches the PR head and diffs merge-base..head', async () => {
-  const s = await rv(['session', 'list', '--json']);
+test('plies pr fetches the PR head and diffs merge-base..head', async () => {
+  const s = await plies(['session', 'list', '--json']);
   expect(s.json[0].prNumber).toBe(7);
   expect(s.json[0].head).toBe(fx.head);
-  const r = await rv(['review', '--json']);
+  const r = await plies(['review', '--json']);
   expect(r.json.files.map((f: any) => [f.path, f.status])).toEqual([
     ['src/app.ts', 'modified'],
     ['src/old.py', 'deleted'],
   ]);
 });
 
-test('rv submit posts one review with inline comments and never posts twice', async () => {
-  const review = await rv(['review', '--json', '--patch']);
+test('plies submit posts one review with inline comments and never posts twice', async () => {
+  const review = await plies(['review', '--json', '--patch']);
   const [app, old] = review.json.files;
   const plan = { version: 1, title: 'PR 7', layers: [{ id: 'L1', title: 'All', why: 'w', risk: 'low', hunks: [...app.hunks, ...old.hunks].map((h: any) => h.id) }] };
-  expect((await rv(['stack', 'set', '--stdin'], JSON.stringify(plan))).code).toBe(0);
-  const first = await rv(['submit', '--event', 'comment', '--json']);
+  expect((await plies(['stack', 'set', '--stdin'], JSON.stringify(plan))).code).toBe(0);
+  const first = await plies(['submit', '--event', 'comment', '--json']);
   expect(first.code).toBe(0);
   expect(first.json.url).toBe('https://github.com/acme/widgets/pull/7#pullrequestreview-1');
   const calls = readFileSync(fx.log, 'utf8').trim().split('\n').map((l) => JSON.parse(l));
@@ -60,13 +60,13 @@ test('rv submit posts one review with inline comments and never posts twice', as
   expect(api[0].stdin.commit_id).toBe(fx.head);
   expect(api[0].stdin.event).toBe('COMMENT');
   expect(api[0].stdin.body).toContain('**PR 7**');
-  const draft = await rv(['submit', '--event', 'draft', '--json']);
+  const draft = await plies(['submit', '--event', 'draft', '--json']);
   expect(draft.code).toBe(0);
   const api2 = readFileSync(fx.log, 'utf8').trim().split('\n').map((l) => JSON.parse(l)).filter((c) => c.args[0] === 'api');
   expect('event' in api2[1].stdin).toBe(false);
 });
 
-test('rv pr without gh auth shows the login hint and exits 1', async () => {
+test('plies pr without gh auth shows the login hint and exits 1', async () => {
   const bad = tempDir();
   await Bun.write(`${bad}/gh`, '#!/bin/sh\nexit 1\n');
   Bun.spawnSync(['chmod', '+x', `${bad}/gh`]);
@@ -83,7 +83,7 @@ test('OSC 52 clipboard escape', () => {
 
 test('human review comments are posted inline once, then never again', async () => {
   const oldPath = process.env.PATH;
-  Object.assign(process.env, { PATH: env.PATH, RV_STUB_GH_LOG: fx.log, RV_STUB_GH_PR_JSON: fx.prJson });
+  Object.assign(process.env, { PATH: env.PATH, PLIES_STUB_GH_LOG: fx.log, PLIES_STUB_GH_PR_JSON: fx.prJson });
   try {
     const src = await resolvePrSource('7', fx.clone);
     const s = await Session.open(src, () => resolvePrSource('7', fx.clone), { debounceMs: 5 });

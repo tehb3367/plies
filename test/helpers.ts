@@ -2,7 +2,7 @@ import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 
-export function tempDir(prefix = 'rv-test-'): string {
+export function tempDir(prefix = 'plies-test-'): string {
   return mkdtempSync(join(tmpdir(), prefix));
 }
 
@@ -28,7 +28,7 @@ export function write(root: string, rel: string, content: string | Uint8Array): 
 }
 
 export function initRepo(): string {
-  const dir = tempDir('rv-repo-');
+  const dir = tempDir('plies-repo-');
   sh(['git', 'init', '-q', '-b', 'main'], dir);
   sh(['git', 'config', 'commit.gpgsign', 'false'], dir);
   return dir;

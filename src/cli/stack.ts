@@ -24,7 +24,7 @@ export async function run(argv: string[]): Promise<number> {
   if (sub === 'set') {
     rejectUnknown(p, [...COMMON, 'stdin', 'file']);
     const file = flagStr(p, 'file');
-    if (!file && !flagBool(p, 'stdin')) throw new RvError('rv stack set needs --stdin or --file <plan.json>');
+    if (!file && !flagBool(p, 'stdin')) throw new RvError('plies stack set needs --stdin or --file <plan.json>');
     const text = file ? readFileSync(file, 'utf8') : await readStdin();
     const e = await session(p);
     const { status, data } = await call(e, 'PUT', '/stack', text);
@@ -35,5 +35,5 @@ export async function run(argv: string[]): Promise<number> {
     emit(flagBool(p, 'json'), data, () => 'plan installed');
     return 0;
   }
-  throw new RvError('usage: rv stack get | rv stack set --stdin | --file <plan.json>');
+  throw new RvError('usage: plies stack get | plies stack set --stdin | --file <plan.json>');
 }

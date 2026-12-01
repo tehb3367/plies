@@ -47,7 +47,7 @@ async function launch(
   const session = await Session.open(src, resolver, { autoSend: config.asks.autoSend, learning: config.learn });
   const submit = makeSubmitter?.(session);
   const server = startServer(session, { submit });
-  // Off unless asked for: R or `rv reload` refreshes by hand.
+  // Off unless asked for: R or `plies reload` refreshes by hand.
   const watch = flagBool(p, 'watch');
   const stopWatch = watch ? startWatch(session) : () => {};
   session.bus.on((e) => {
@@ -74,7 +74,7 @@ async function launch(
   const ctx: StartContext = { session, server, config, watch, submit, shutdown };
   if (!ui || flagBool(p, 'headless')) {
     if (flagBool(p, 'json')) process.stdout.write(JSON.stringify({ id: server.entry.id, port: server.entry.port }) + '\n');
-    else process.stderr.write(`rv session ${server.entry.id} on ${server.url} (headless, Ctrl-C to stop)\n`);
+    else process.stderr.write(`plies session ${server.entry.id} on ${server.url} (headless, Ctrl-C to stop)\n`);
     await new Promise(() => {});
   }
   await ui!(ctx);
@@ -84,7 +84,7 @@ async function launch(
 export async function runDiff(argv: string[], ui: UiRunner | null): Promise<number> {
   const p = parseArgs(argv, BOOLS);
   rejectUnknown(p, [...BOOLS, ...VALUES]);
-  if (p.positionals.length > 1) throw new RvError('rv diff takes at most one range; put paths after --');
+  if (p.positionals.length > 1) throw new RvError('plies diff takes at most one range; put paths after --');
   if (flagBool(p, 'staged') && flagBool(p, 'worktree')) throw new RvError('--staged and --worktree cannot be combined');
   const cwd = process.cwd();
   const base = localOptionsFrom(p);
@@ -112,10 +112,10 @@ export async function runPr(argv: string[], ui: UiRunner | null, makeSubmitter?:
   const p = parseArgs(argv, BOOLS);
   rejectUnknown(p, [...BOOLS, ...VALUES]);
   const arg = p.positionals[0];
-  if (!arg) throw new RvError('usage: rv pr <number or url>');
+  if (!arg) throw new RvError('usage: plies pr <number or url>');
   if (!(await repoRootOf(process.cwd())))
-    throw new RvError('rv pr reviews one GitHub PR, so run it inside that repo (cd into it first)');
-  if (flagBool(p, 'staged')) throw new RvError('--staged does not apply to rv pr');
+    throw new RvError('plies pr reviews one GitHub PR, so run it inside that repo (cd into it first)');
+  if (flagBool(p, 'staged')) throw new RvError('--staged does not apply to plies pr');
   const cwd = process.cwd();
   const resolver: Resolver = async (args) => {
     const np = args ? parseArgs(args, BOOLS) : p;

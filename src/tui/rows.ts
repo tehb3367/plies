@@ -191,8 +191,8 @@ export function buildRows(input: BuildInput): BuiltRows {
       { text: ' · no plan yet', role: 'muted' },
     ]);
     const text = repo
-      ? `Every change in ${repo}, in file order. The other repos in this workspace are listed as their own layers. Ask your agent to plan this review across all of them with the rv-review skill.`
-      : 'Every hunk in file order. Ask your agent to plan this review with the rv-review skill (rv skill path).';
+      ? `Every change in ${repo}, in file order. The other repos in this workspace are listed as their own layers. Ask your agent to plan this review across all of them with the plies skill.`
+      : 'Every hunk in file order. Ask your agent to plan this review with the plies skill (plies skill path).';
     for (const [i, l] of wrap(text, paneW - 2).entries()) cardText(`card:why${i}`, [{ text: ' ' + l, role: 'muted' }]);
   } else {
     cardText('card:title', [

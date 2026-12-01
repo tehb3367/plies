@@ -7,7 +7,7 @@ export function emptyState(): SavedState {
 }
 
 export function statePath(gitDir: string, key: string): string {
-  return join(gitDir, 'rv', `${key}.json`);
+  return join(gitDir, 'plies', `${key}.json`);
 }
 
 /** Write a file atomically: write a temp file next to it, then rename over the target. */

@@ -5,7 +5,7 @@ import { emit } from './output.ts';
 export async function run(argv: string[]): Promise<number> {
   const p = parseArgs(argv, ['json']);
   const sub = p.positionals[0] ?? 'list';
-  if (sub !== 'list') throw new Error(`unknown subcommand: rv session ${sub}`);
+  if (sub !== 'list') throw new Error(`unknown subcommand: plies session ${sub}`);
   rejectUnknown(p, ['json']);
   const live = listLive().map((e) => ({
     id: e.id,
@@ -24,7 +24,7 @@ export async function run(argv: string[]): Promise<number> {
               : `${e.id}  ${e.repoRoot}  ${e.base.slice(0, 8)}..${e.head.slice(0, 8)}${e.prNumber ? `  PR #${e.prNumber}` : ''}`,
           )
           .join('\n')
-      : 'no live rv sessions',
+      : 'no live plies sessions',
   );
   return 0;
 }

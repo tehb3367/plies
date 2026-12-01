@@ -60,7 +60,7 @@ write(a, 'src/view.tsx', lines(40, (i) =>
   : i === 35 ? "export const Row35 = () => <span className=\"row\">{`item ${35}`}</span>;"
   : i === 0 ? "import React from 'react';" : `export const Row${i} = () => <div className="row">{'item ${i}'}</div>;`));
 write(a, 'tools/report.py', lines(12, (i) => (i === 0 ? 'import json' : i === 5 ? 'def report_5(x):\n    return json.dumps({"n": 5, "x": x}, indent=2)' : `def report_${i}(x):\n    return json.dumps({"n": ${i}, "x": x})`)));
-write(a, 'cmd/main.go', 'package main\n\nimport "fmt"\n\nfunc main() {\n\tfmt.Println("hello, rv")\n}\n');
+write(a, 'cmd/main.go', 'package main\n\nimport "fmt"\n\nfunc main() {\n\tfmt.Println("hello, plies")\n}\n');
 git(['mv', 'src/legacy_name.ts', 'src/modern_name.ts'], a);
 write(a, 'assets/logo.png', new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 9, 9, 9]));
 write(a, 'package-lock.json', '{\n  "name": "fixture",\n  "lockfileVersion": 3,\n  "packages": { "": { "version": "1.1.0" } }\n}\n');

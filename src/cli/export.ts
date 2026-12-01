@@ -8,7 +8,7 @@ import { printJson } from './output.ts';
 export async function run(argv: string[]): Promise<number> {
   const p = parseArgs(argv, ['json', 'md']);
   rejectUnknown(p, [...COMMON, 'md', 'out']);
-  if (!flagBool(p, 'md') && !flagBool(p, 'json')) throw new RvError('usage: rv export --md [--out file]');
+  if (!flagBool(p, 'md') && !flagBool(p, 'json')) throw new RvError('usage: plies export --md [--out file]');
   const e = await session(p);
   const { data } = await call<{ markdown: string }>(e, 'GET', '/export');
   const out = flagStr(p, 'out');

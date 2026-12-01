@@ -2,29 +2,29 @@ import { RvError } from '../core/git.ts';
 import { VERSION } from '../version.ts';
 import type { UiRunner, SubmitterFactory } from './start.ts';
 
-export const HELP = `rv ${VERSION} — review large PRs as agent-planned layers
+export const HELP = `plies ${VERSION} — review large PRs as agent-planned layers
 
 Open a review (human):
-  rv diff [range] [-- paths]   --staged --worktree --watch --theme <name> --transparent --learn
-                               run in a folder of repos (or pass --workspace <dir|file.code-workspace>,
-                               --repos be,fe) to review them all as one workspace
-  rv pr <number or url>        same flags as rv diff
-  rv reload [-- <diff args>]   reload the open session, optionally with a new range
+  plies diff [range] [-- paths]   --staged --worktree --watch --theme <name> --transparent --learn
+                                  run in a folder of repos (or pass --workspace <dir|file.code-workspace>,
+                                  --repos be,fe) to review them all as one workspace
+  plies pr <number or url>        same flags as plies diff
+  plies reload [-- <diff args>]   reload the open session, optionally with a new range
 
 Agent commands (all take --json and --session <id>):
-  rv session list
-  rv review [--patch] [--layer <id>] [--unreviewed]
-  rv stack get
-  rv stack set --stdin | --file plan.json
-  rv note add --hunk <id> --body <md> [--line new:42] [--stdin]
-  rv comments [--kind ask] [--pending]
-  rv reply --to <commentId> --body <md> [--stdin]
-  rv wait [--timeout 600]
-  rv navigate --layer <id> | --hunk <id> | --comment <id>
-  rv status
-  rv export --md [--out file]
-  rv submit [--event comment|approve|request-changes|draft] [--include-asks]
-  rv skill path
+  plies session list
+  plies review [--patch] [--layer <id>] [--unreviewed]
+  plies stack get
+  plies stack set --stdin | --file plan.json
+  plies note add --hunk <id> --body <md> [--line new:42] [--stdin]
+  plies comments [--kind ask] [--pending]
+  plies reply --to <commentId> --body <md> [--stdin]
+  plies wait [--timeout 600]
+  plies navigate --layer <id> | --hunk <id> | --comment <id>
+  plies status
+  plies export --md [--out file]
+  plies submit [--event comment|approve|request-changes|draft] [--include-asks]
+  plies skill path
 
 Exit codes: 0 ok, 1 error, 2 plan validation failed, 3 no live session, 4 bad token or version mismatch.
 `;

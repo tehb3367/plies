@@ -1,4 +1,4 @@
-// Builds single-file rv binaries with `bun build --compile` for macOS arm64, macOS x64 and Linux x64.
+// Builds single-file plies binaries with `bun build --compile` for macOS arm64, macOS x64 and Linux x64.
 // OpenTUI ships its native renderer as per-platform packages; missing ones are fetched with `npm pack`.
 import { existsSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -14,9 +14,9 @@ const NATIVES = ['darwin-x64', 'darwin-arm64', 'linux-x64', 'linux-arm64', 'win3
 );
 
 const ALL = [
-  { target: 'bun-darwin-arm64', native: 'core-darwin-arm64', out: 'rv-darwin-arm64' },
-  { target: 'bun-darwin-x64', native: 'core-darwin-x64', out: 'rv-darwin-x64' },
-  { target: 'bun-linux-x64', native: 'core-linux-x64', out: 'rv-linux-x64' },
+  { target: 'bun-darwin-arm64', native: 'core-darwin-arm64', out: 'plies-darwin-arm64' },
+  { target: 'bun-darwin-x64', native: 'core-darwin-x64', out: 'plies-darwin-x64' },
+  { target: 'bun-linux-x64', native: 'core-linux-x64', out: 'plies-linux-x64' },
 ];
 
 function sh(cmd: string[], cwd = ROOT): void {
@@ -27,7 +27,7 @@ function sh(cmd: string[], cwd = ROOT): void {
 function ensureNative(name: string): void {
   const dest = join(ROOT, 'node_modules', '@opentui', name);
   if (existsSync(join(dest, 'package.json'))) return;
-  const tmp = mkdtempSync(join(tmpdir(), 'rv-native-'));
+  const tmp = mkdtempSync(join(tmpdir(), 'plies-native-'));
   console.log(`fetching @opentui/${name}@${OPENTUI}`);
   sh(['npm', 'pack', '--silent', `@opentui/${name}@${OPENTUI}`], tmp);
   const tgz = [...new Bun.Glob('*.tgz').scanSync(tmp)][0];

@@ -315,7 +315,7 @@ describe('multi-repo workspace', () => {
     const { findWorkspace, resolveWorkspaceSource } = await import('../../src/core/workspace.ts');
     const { tempDir } = await import('../helpers.ts');
     const { join } = await import('node:path');
-    const root = makeWorkspace(join(tempDir('rv-ws-'), 'proj'));
+    const root = makeWorkspace(join(tempDir('plies-ws-'), 'proj'));
     const found = (await findWorkspace(root))!;
     const resolver = () => resolveWorkspaceSource(found, {});
     const s = await Session.open(await resolver(), resolver, { debounceMs: 5, learning: true });

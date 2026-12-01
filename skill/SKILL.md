@@ -1,12 +1,12 @@
 ---
-name: rv-review
-description: Use when a live rv session is open for this repo, or the user asks you to plan or walk them through a review in rv. Builds a layered review plan for the diff and answers the reviewer's questions.
+name: plies
+description: Use when a live plies session is open for this repo, or the user asks you to plan or walk them through a review in plies. Builds a layered review plan for the diff and answers the reviewer's questions.
 ---
 
-# rv review
+# plies review
 
-rv is a terminal tool where a human reviews a large diff as an ordered stack of layers that **you** plan.
-The human runs the TUI; you drive it only through `rv` CLI commands. Every command below takes `--json`;
+plies is a terminal tool where a human reviews a large diff as an ordered stack of layers that **you** plan.
+The human runs the TUI; you drive it only through `plies` CLI commands. Every command below takes `--json`;
 always pass it and parse the output.
 
 Exit codes: `0` ok, `1` error, `2` plan validation failed, `3` no live session, `4` bad token or version mismatch.
@@ -14,23 +14,23 @@ Exit codes: `0` ok, `1` error, `2` plan validation failed, `3` no live session, 
 ## 1. Find the session
 
 ```sh
-rv session list --json
+plies session list --json
 ```
 
-- An empty list means no review is open. Tell the user to run `rv diff` (local branch) or `rv pr <number>`
+- An empty list means no review is open. Tell the user to run `plies diff` (local branch) or `plies pr <number>`
   in another terminal, then stop. **Never start one yourself**: it is an interactive TUI.
 - If several sessions are live for this repo, add `--session <id>` to every later command.
 
 ## 2. Read the change
 
 ```sh
-rv review --json --patch
+plies review --json --patch
 ```
 
 This returns `{ files: [{ path, status, hunks: [{ id, header, added, removed, lines }] }] }`.
 Every hunk has a stable `id`; the plan, notes and replies all refer to hunks by that id.
 
-For very large diffs (thousands of lines), read `rv review --json` without `--patch` first to see the
+For very large diffs (thousands of lines), read `plies review --json` without `--patch` first to see the
 shape, then read the patch a layer or file at a time with your own tools (`git diff <base>..<head> -- <path>`).
 Binary files, pure renames, mode-only changes and empty files appear as one hunk with no lines; they must
 still be placed in a layer.
@@ -80,7 +80,7 @@ How to slice it:
   `low` for the rest.
 - Inside a layer, list hunks in reading order (definitions before uses).
 
-Hard rules, enforced by `rv stack set`:
+Hard rules, enforced by `plies stack set`:
 
 1. Every hunk id in the diff appears in **exactly one** layer.
 2. No unknown hunk ids.
@@ -92,7 +92,7 @@ Hard rules, enforced by `rv stack set`:
 ## 4. Submit
 
 ```sh
-rv stack set --stdin --json < plan.json
+plies stack set --stdin --json < plan.json
 ```
 
 On exit code 2 the output lists what is wrong:
@@ -105,13 +105,13 @@ On exit code 2 the output lists what is wrong:
 Fix the plan from that JSON and resubmit. Put each `missing` hunk in the layer it belongs to, keep each
 `duplicated` hunk in one layer only, drop `unknown` ids. **Never drop real hunks to pass validation.**
 
-Once accepted, the TUI switches to layer view. If the diff later changes, `rv stack get --json` returns
+Once accepted, the TUI switches to layer view. If the diff later changes, `plies stack get --json` returns
 `stale: true` with `newHunks`; place them and resubmit the whole plan.
 
 ## 5. Notes, sparingly
 
 ```sh
-rv note add --hunk <id> --line new:42 --body "Retry is unbounded here; see L4." --json
+plies note add --hunk <id> --line new:42 --body "Retry is unbounded here; see L4." --json
 ```
 
 Only for things that are not obvious from the code: at most one note per hunk and about 10 in total.
@@ -121,26 +121,26 @@ note to the whole hunk. Use `--stdin` for long markdown bodies.
 ## 6. Answer questions in a loop
 
 ```sh
-rv wait --timeout 600 --json
+plies wait --timeout 600 --json
 ```
 
 - `{ "event": "asks", "asks": [...] }`: answer each ask with
-  `rv reply --to <askId> --body "<markdown>" --json`. When your answer mentions other code, point the
-  reviewer at it with `rv navigate --hunk <id>` (or `--layer <id>`, `--comment <id>`). Then wait again.
+  `plies reply --to <askId> --body "<markdown>" --json`. When your answer mentions other code, point the
+  reviewer at it with `plies navigate --hunk <id>` (or `--layer <id>`, `--comment <id>`). Then wait again.
 - `{ "event": "timeout" }`: wait again.
-- `{ "event": "done" }`: the reviewer closed rv. Stop.
+- `{ "event": "done" }`: the reviewer closed plies. Stop.
 
-Each ask is delivered once. `rv comments --kind ask --pending --json` lists asks still waiting for an answer
+Each ask is delivered once. `plies comments --kind ask --pending --json` lists asks still waiting for an answer
 if you lose track.
 
 If an ask requests a code change, make it only if the user has allowed edits in this session. Otherwise
-reply with the proposed patch in a fenced block. After editing files, run `rv reload --json` so the review
-picks up the change, then check `rv stack get --json` for new hunks.
+reply with the proposed patch in a fenced block. After editing files, run `plies reload --json` so the review
+picks up the change, then check `plies stack get --json` for new hunks.
 
 ## Multi-repo workspaces
 
 A session can cover several repos at once (for example `be/`, `fe/` and `config/` in one project folder).
-You can tell from `rv review --json`: it has `"workspace": "<folder>"` and a `repos` list with each repo's
+You can tell from `plies review --json`: it has `"workspace": "<folder>"` and a `repos` list with each repo's
 `name`, `root` and `range`. In a workspace:
 
 - Every file path starts with its repo name (`be/src/api.ts`), and each file has a `repo` field. Hunk ids
@@ -157,14 +157,14 @@ You can tell from `rv review --json`: it has `"workspace": "<folder>"` and a `re
   from every repo, in the same layer, so the reviewer can check that each use moved together. This
   applies even to a pure rename: keep cross-repo renames together rather than splitting them per repo.
   Unrelated changes in the same repos get their own layers.
-- Without a plan, rv shows one `Unstacked:<repo>` layer per repo; these ids are not part of your plan.
-- `rv submit` doesn't apply to workspaces (each repo has its own PRs); `rv export --md` does.
-- `rv` commands find the workspace session from the workspace folder or from inside any of its repos.
+- Without a plan, plies shows one `Unstacked:<repo>` layer per repo; these ids are not part of your plan.
+- `plies submit` doesn't apply to workspaces (each repo has its own PRs); `plies export --md` does.
+- `plies` commands find the workspace session from the workspace folder or from inside any of its repos.
 
 ## Learning mode
 
-The reviewer may be new to code. When `"learning": true` appears in `rv review`, `rv stack get`,
-`rv status` or an `rv wait` result (and on every ask marked `"learning": true`), adapt everything you write:
+The reviewer may be new to code. When `"learning": true` appears in `plies review`, `plies stack get`,
+`plies status` or an `plies wait` result (and on every ask marked `"learning": true`), adapt everything you write:
 
 - **Plan:** give every layer an `explain` field (up to 2000 characters) in plain language, in addition
   to `why`. Say what this part of the program is for in everyday terms, what the change does for a user,
@@ -172,18 +172,18 @@ The reviewer may be new to code. When `"learning": true` appears in `rv review`,
   ("a *cache* keeps a copy of an answer so it doesn't have to be fetched again"). Prefer concrete
   analogies to jargon. Keep `why` short and technical as usual; `explain` is the beginner version.
 - **Notes:** you may add up to one note per hunk (the ~10 total limit does not apply) where a line uses
-  an idea a beginner would not know. Explain the idea, not the syntax rv already explains.
+  an idea a beginner would not know. Explain the idea, not the syntax plies already explains.
 - **Answers:** start from the basics, then build up. Say what the code does before how. Use a tiny
   example when it helps, and avoid unexplained abbreviations. Asks that begin "Explain this line to me
   like I'm new to code" come from the `x` key: answer in 3–6 short sentences, quote the line's key words
   and say what each does, then why the change was likely made.
 - Never be condescending, and never refuse to explain something because it is "obvious".
 
-rv already shows a built-in panel that explains diff basics (+ and - lines, hunk headers, file types,
+plies already shows a built-in panel that explains diff basics (+ and - lines, hunk headers, file types,
 common keywords), so spend your words on what this particular code means and why it changed.
 
 ## 7. Never
 
-- Never run `rv submit` unless the user explicitly asks you to post the review to GitHub.
-- Never call rv's HTTP routes directly or read its registry or state files; use the CLI.
-- Never start `rv diff` or `rv pr` yourself.
+- Never run `plies submit` unless the user explicitly asks you to post the review to GitHub.
+- Never call plies' HTTP routes directly or read its registry or state files; use the CLI.
+- Never start `plies diff` or `plies pr` yourself.

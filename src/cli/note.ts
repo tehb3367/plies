@@ -6,7 +6,7 @@ import { emit, readStdin } from './output.ts';
 
 export async function run(argv: string[]): Promise<number> {
   const p = parseArgs(argv, ['json', 'stdin']);
-  if (p.positionals[0] !== 'add') throw new RvError('usage: rv note add --hunk <id> --body <md> [--line new:42]');
+  if (p.positionals[0] !== 'add') throw new RvError('usage: plies note add --hunk <id> --body <md> [--line new:42]');
   rejectUnknown(p, [...COMMON, 'hunk', 'body', 'line', 'stdin']);
   const hunk = flagStr(p, 'hunk');
   if (!hunk) throw new RvError('--hunk is required');

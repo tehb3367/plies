@@ -3,13 +3,13 @@ import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from 'n
 import { basename, dirname, isAbsolute, join, resolve } from 'node:path';
 import { parseDiff } from './diff.ts';
 import { RvError, loadDiffText, repoRootOf, resolveLocalSource, type LocalOptions } from './git.ts';
-import { rvHome } from './paths.ts';
+import { pliesHome } from './paths.ts';
 import { stripJsonc } from './theme.ts';
 import type { DiffSource, Hunk, WorkspaceInfo, WorkspaceRepo } from './types.ts';
 
 /**
  * Multi-repo workspaces: a folder holding several git repos (backend, frontend, config…), or a VS Code
- * `.code-workspace` file listing them. rv reviews them as one session, with paths prefixed by repo name.
+ * `.code-workspace` file listing them. plies reviews them as one session, with paths prefixed by repo name.
  */
 
 export type FoundRepo = { name: string; root: string };
@@ -133,7 +133,7 @@ export function splitPaths(paths: string[], repos: FoundRepo[]): Map<string, str
 }
 
 export function workspaceStateDir(root: string): string {
-  return join(rvHome(), 'workspaces', createHash('sha1').update(root).digest('hex').slice(0, 12));
+  return join(pliesHome(), 'workspaces', createHash('sha1').update(root).digest('hex').slice(0, 12));
 }
 
 export type WorkspaceOptions = LocalOptions & { ranges?: Record<string, string> };

@@ -51,7 +51,7 @@ export type Config = {
   highlight: HighlightConfig;
   layout: { sidebarWidth: number; wrap: boolean };
   keys: Record<KeyAction, string>;
-  /** Multi-repo workspaces (read from the workspace folder's .rv.toml). */
+  /** Multi-repo workspaces (read from the workspace folder's .plies.toml). */
   workspace: { repos: string[]; ranges: Record<string, string> };
 };
 
@@ -112,13 +112,13 @@ function readToml(path: string): Raw | null {
 
 export type ConfigFlags = { theme?: string; transparent?: boolean; learn?: boolean };
 
-/** ~/.config/rv/config.toml, overridden by <repo>/.rv.toml, overridden by flags. */
+/** ~/.config/plies/config.toml, overridden by <repo>/.plies.toml, overridden by flags. */
 export function loadConfig(repoRoot: string | null, flags: ConfigFlags = {}): Config {
   const cfg = defaultConfig();
   const user = readToml(join(configDir(), 'config.toml'));
   if (user) apply(cfg, user, 'user');
   if (repoRoot) {
-    const repo = readToml(join(repoRoot, '.rv.toml'));
+    const repo = readToml(join(repoRoot, '.plies.toml'));
     if (repo) apply(cfg, repo, 'repo');
   }
   if (flags.theme) cfg.theme = flags.theme;

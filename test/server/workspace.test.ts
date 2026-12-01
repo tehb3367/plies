@@ -9,14 +9,14 @@ import { makeWorkspace } from '../fixtures/workspace.ts';
 import { tempDir } from '../helpers.ts';
 
 const RV = resolve(import.meta.dir, '../../src/index.ts');
-const home = tempDir('rv-home-');
-process.env.RV_HOME = home;
+const home = tempDir('plies-home-');
+process.env.PLIES_HOME = home;
 let root: string;
 let session: Session;
 let server: RunningServer;
 
-async function rv(args: string[], cwd: string, stdin?: string) {
-  const p = Bun.spawn(['bun', RV, ...args], { cwd, env: { ...process.env, RV_HOME: home }, stdin: stdin ? Buffer.from(stdin) : 'ignore', stdout: 'pipe', stderr: 'pipe' });
+async function plies(args: string[], cwd: string, stdin?: string) {
+  const p = Bun.spawn(['bun', RV, ...args], { cwd, env: { ...process.env, PLIES_HOME: home }, stdin: stdin ? Buffer.from(stdin) : 'ignore', stdout: 'pipe', stderr: 'pipe' });
   const [out, err, code] = await Promise.all([new Response(p.stdout).text(), new Response(p.stderr).text(), p.exited]);
   let json: any;
   try {
@@ -28,7 +28,7 @@ async function rv(args: string[], cwd: string, stdin?: string) {
 }
 
 beforeAll(async () => {
-  root = realpathSync(makeWorkspace(join(tempDir('rv-ws-'), 'proj')));
+  root = realpathSync(makeWorkspace(join(tempDir('plies-ws-'), 'proj')));
   const found = (await findWorkspace(root))!;
   const resolver = () => resolveWorkspaceSource(found, {});
   session = await Session.open(await resolver(), resolver, { debounceMs: 5 });
@@ -38,7 +38,7 @@ afterAll(() => server.stop());
 
 describe('workspace sessions over the CLI', () => {
   test('registry lists the workspace and its repos', async () => {
-    const r = await rv(['session', 'list', '--json'], root);
+    const r = await plies(['session', 'list', '--json'], root);
     expect(r.json).toEqual([
       expect.objectContaining({ id: server.entry.id, repoRoot: root, workspace: true, repos: ['be', 'config', 'fe'].map((n) => join(root, n)) }),
     ]);
@@ -46,15 +46,15 @@ describe('workspace sessions over the CLI', () => {
 
   test('found from the workspace folder, a plain folder in it, and from inside any repo', async () => {
     for (const cwd of [root, join(root, 'docs'), join(root, 'fe', 'src'), join(root, 'config')]) {
-      const r = await rv(['status', '--json'], cwd);
+      const r = await plies(['status', '--json'], cwd);
       expect(r.code).toBe(0);
       expect(r.json.layers.map((l: any) => l.id)).toEqual(['Unstacked:be', 'Unstacked:config', 'Unstacked:fe']);
     }
-    expect((await rv(['status', '--json'], tempDir())).code).toBe(3);
+    expect((await plies(['status', '--json'], tempDir())).code).toBe(3);
   });
 
-  test('rv review reports repos and prefixed paths; a plan can cross repos', async () => {
-    const r = await rv(['review', '--json'], root);
+  test('plies review reports repos and prefixed paths; a plan can cross repos', async () => {
+    const r = await plies(['review', '--json'], root);
     expect(r.json.workspace).toBe(root);
     expect(r.json.repos.map((x: any) => [x.name, x.range])).toEqual([
       ['be', 'main..feature'],
@@ -75,9 +75,9 @@ describe('workspace sessions over the CLI', () => {
         { id: 'L2', title: 'API and UI', why: 'w', risk: 'high', dependsOn: ['L1'], hunks: [id('be'), id('fe')] },
       ],
     };
-    const set = await rv(['stack', 'set', '--stdin', '--json'], join(root, 'be'), JSON.stringify(plan));
+    const set = await plies(['stack', 'set', '--stdin', '--json'], join(root, 'be'), JSON.stringify(plan));
     expect(set.code).toBe(0);
-    const md = await rv(['export', '--md'], root);
+    const md = await plies(['export', '--md'], root);
     expect(md.out).toContain('# Review: Cache users');
     expect(session.store.path.startsWith(join(home, 'workspaces'))).toBe(true);
   });
@@ -87,18 +87,18 @@ describe('workspace sessions over the CLI', () => {
     const s2 = await Session.open(await resolveLocalSource(be, {}), () => resolveLocalSource(be, {}));
     const other = startServer(s2);
     try {
-      const inside = await rv(['status', '--json'], be);
+      const inside = await plies(['status', '--json'], be);
       expect(inside.code).toBe(1);
       expect(inside.err).toContain('--session');
       expect(inside.err).toContain('workspace');
-      expect((await rv(['status', '--json'], join(root, 'fe'))).code).toBe(0);
+      expect((await plies(['status', '--json'], join(root, 'fe'))).code).toBe(0);
     } finally {
       await other.stop();
     }
   });
 
-  test('rv pr outside a repo says to cd into it', async () => {
-    const r = await rv(['pr', '7', '--headless'], root);
+  test('plies pr outside a repo says to cd into it', async () => {
+    const r = await plies(['pr', '7', '--headless'], root);
     expect(r.code).toBe(1);
     expect(r.err).toContain('run it inside that repo');
   });

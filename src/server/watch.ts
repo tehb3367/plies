@@ -22,7 +22,7 @@ async function diffHash(src: DiffSource): Promise<string> {
 
 /**
  * Reload the session whenever its diff changes: new commits, edits in the working tree (with --worktree),
- * or new pushes to a PR. Follows the session's current range, including one set with `rv reload -- <args>`.
+ * or new pushes to a PR. Follows the session's current range, including one set with `plies reload -- <args>`.
  * Returns a function that stops watching.
  */
 export function startWatch(session: Session, opts: WatchOptions = {}): () => void {

@@ -31,9 +31,13 @@ export function parseArgs(argv: string[], booleans: string[] = []): Parsed {
       else if (booleans.includes(name)) flags.set(name, true);
       else {
         const v = argv[i + 1];
-        if (v === undefined || (v.startsWith('--') && v !== '--')) throw new RvError(`--${name} needs a value`);
-        flags.set(name, v);
-        i++;
+        // No value follows: record the flag bare. An unknown flag is then reported as unknown, and a
+        // known value flag reports "needs a value" when its value is read (flagStr).
+        if (v === undefined || (v.startsWith('--') && v !== '--')) flags.set(name, true);
+        else {
+          flags.set(name, v);
+          i++;
+        }
       }
       continue;
     }
@@ -48,6 +52,7 @@ export function parseArgs(argv: string[], booleans: string[] = []): Parsed {
 
 export function flagStr(p: Parsed, name: string): string | undefined {
   const v = p.flags.get(name);
+  if (v === true) throw new RvError(`--${name} needs a value`);
   return typeof v === 'string' ? v : undefined;
 }
 

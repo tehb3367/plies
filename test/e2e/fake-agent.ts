@@ -1,8 +1,8 @@
-// A scripted agent that drives rv only through the CLI, the way the skill tells real agents to.
+// A scripted agent that drives plies only through the CLI, the way the skill tells real agents to.
 export {};
-const RV = process.env.RV_CMD ?? 'rv';
+const RV = process.env.PLIES_CMD ?? 'plies';
 
-async function rv(args: string[], stdin?: string) {
+async function plies(args: string[], stdin?: string) {
   const p = Bun.spawn([RV, ...args], { stdin: stdin ? Buffer.from(stdin) : 'ignore', stdout: 'pipe', stderr: 'pipe' });
   const [out, err, code] = await Promise.all([new Response(p.stdout).text(), new Response(p.stderr).text(), p.exited]);
   return { code, out, err, json: out.trim() ? JSON.parse(out) : null };
@@ -15,8 +15,8 @@ function fail(msg: string): never {
 
 const cmd = process.argv[2];
 if (cmd === 'plan') {
-  const review = await rv(['review', '--json', '--patch']);
-  if (review.code !== 0) fail(`rv review failed: ${review.err}`);
+  const review = await plies(['review', '--json', '--patch']);
+  if (review.code !== 0) fail(`plies review failed: ${review.err}`);
   type F = { path: string; status: string; hunks: { id: string }[] };
   const files = review.json.files as F[];
   const ids = (pred: (f: F) => boolean) => files.filter(pred).flatMap((f) => f.hunks.map((h) => h.id));
@@ -32,34 +32,34 @@ if (cmd === 'plan') {
       { id: 'L3', group: 'Mechanical', title: 'Rename, logo and lockfile', why: 'No logic: a rename, a new logo and the lockfile bump.', risk: 'low', hunks: mech },
     ],
   });
-  const bad = await rv(['stack', 'set', '--stdin', '--json'], JSON.stringify(plan(true)));
+  const bad = await plies(['stack', 'set', '--stdin', '--json'], JSON.stringify(plan(true)));
   if (bad.code !== 2) fail(`expected exit 2 for a plan missing a hunk, got ${bad.code}`);
   const missing = (bad.json.missing as { id: string }[]).map((m) => m.id);
   if (missing.length !== 1 || missing[0] !== pyGo[0]) fail(`expected missing [${pyGo[0]}], got ${JSON.stringify(missing)}`);
   console.log(`rejected plan: missing ${missing[0]}`);
-  const good = await rv(['stack', 'set', '--stdin', '--json'], JSON.stringify(plan(false)));
+  const good = await plies(['stack', 'set', '--stdin', '--json'], JSON.stringify(plan(false)));
   if (good.code !== 0) fail(`corrected plan rejected: ${good.out}${good.err}`);
   console.log(`plan accepted: ${ts.length + pyGo.length + mech.length} hunks in 3 layers`);
 } else if (cmd === 'wait-reply') {
-  const w = await rv(['wait', '--timeout', '60', '--json']);
+  const w = await plies(['wait', '--timeout', '60', '--json']);
   if (w.code !== 0 || w.json.event !== 'asks') fail(`expected asks, got ${w.out}${w.err}`);
   for (const ask of w.json.asks) {
     console.log(`ask: ${ask.body}`);
-    const r = await rv(['reply', '--to', ask.id, '--body', 'Because handler3 is the hot path.', '--json']);
+    const r = await plies(['reply', '--to', ask.id, '--body', 'Because handler3 is the hot path.', '--json']);
     if (r.code !== 0) fail(`reply failed: ${r.err}`);
   }
 } else if (cmd === 'explain-reply') {
-  const w = await rv(['wait', '--timeout', '60', '--json']);
+  const w = await plies(['wait', '--timeout', '60', '--json']);
   if (w.code !== 0 || w.json.event !== 'asks') fail(`expected asks, got ${w.out}${w.err}`);
-  if (w.json.learning !== true) fail('rv wait should report learning mode');
+  if (w.json.learning !== true) fail('plies wait should report learning mode');
   for (const ask of w.json.asks) {
     if (!ask.learning) fail('the x ask should be marked learning');
     console.log(`explain: ${ask.body.split('\n')[0]}`);
-    const r = await rv(['reply', '--to', ask.id, '--body', 'This line brings in tools from another file, like borrowing a book.', '--json']);
+    const r = await plies(['reply', '--to', ask.id, '--body', 'This line brings in tools from another file, like borrowing a book.', '--json']);
     if (r.code !== 0) fail(`reply failed: ${r.err}`);
   }
 } else if (cmd === 'plan-workspace') {
-  const review = await rv(['review', '--json']);
+  const review = await plies(['review', '--json']);
   if (review.code !== 0 || !review.json.workspace) fail(`expected a workspace review: ${review.out}${review.err}`);
   const ids = (repo: string) => (review.json.files as { repo: string; hunks: { id: string }[] }[]).filter((f) => f.repo === repo).flatMap((f) => f.hunks.map((h) => h.id));
   const plan = {
@@ -71,7 +71,7 @@ if (cmd === 'plan') {
       { id: 'L3', group: 'Frontend', title: 'Show the user name', why: 'Renders the name from the new hook.', risk: 'low', dependsOn: ['L2'], hunks: ids('fe') },
     ],
   };
-  const r = await rv(['stack', 'set', '--stdin', '--json'], JSON.stringify(plan));
+  const r = await plies(['stack', 'set', '--stdin', '--json'], JSON.stringify(plan));
   if (r.code !== 0) fail(`workspace plan rejected: ${r.out}${r.err}`);
   console.log(`workspace plan accepted across ${review.json.repos.length} repos`);
 } else fail(`unknown command ${cmd}`);

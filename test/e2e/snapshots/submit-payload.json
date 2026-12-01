@@ -8,7 +8,7 @@
     "-"
   ],
   "payload": {
-    "body": "**PR #7**\n\nReviewed with rv: 0/9 hunks.",
+    "body": "**PR #7**\n\nReviewed with plies: 0/9 hunks.",
     "comments": [
       {
         "body": "Consider a cache key per handler.",
@@ -17,7 +17,7 @@
         "side": "RIGHT"
       }
     ],
-    "commit_id": "29e15f8903c3cc1412d57e0af1d6bfaef1c47e99",
+    "commit_id": "22b6d2e0152d998bf0c22fa4d5e0476587f19193",
     "event": "COMMENT"
   }
 }

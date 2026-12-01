@@ -86,7 +86,7 @@ export function buildReviewPayload(i: PayloadInput): BuiltPayload {
   }
   const total = i.hunks.length;
   const done = i.hunks.filter((h) => i.reviewed[h.id]).length;
-  const lines = [`**${i.plan.title}**`, '', `Reviewed with rv: ${done}/${total} hunks.`, ''];
+  const lines = [`**${i.plan.title}**`, '', `Reviewed with plies: ${done}/${total} hunks.`, ''];
   for (const l of i.plan.layers) {
     if (l.id === UNSTACKED_ID) continue;
     const d = l.hunks.filter((id) => i.reviewed[id]).length;

@@ -44,7 +44,7 @@ export function explainFileType(path: string): string {
   const info = lang ? LANGUAGE_BLURBS[lang] : undefined;
   if (info) return `${basename(path)} is a ${info.name} file. ${info.blurb}`;
   if (lang) return `${basename(path)} is a ${lang} file.`;
-  return `${basename(path)} is a file rv doesn't recognise the language of, so it is shown as plain text.`;
+  return `${basename(path)} is a file plies doesn't recognise the language of, so it is shown as plain text.`;
 }
 
 const STATUS: Record<FileStatus, string> = {

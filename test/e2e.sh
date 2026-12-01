@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 # End-to-end suite: drives the real TUI in tmux, with a scripted agent and a stub gh.
-# Usage: bash test/e2e.sh            (UPDATE_SNAPSHOTS=1 to rewrite snapshots, RV_BIN=dist/rv-linux-x64 to test a binary)
+# Usage: bash test/e2e.sh            (UPDATE_SNAPSHOTS=1 to rewrite snapshots, PLIES_BIN=dist/plies-linux-x64 to test a binary)
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 SNAP="$ROOT/test/e2e/snapshots"
-WORK="$(mktemp -d "${TMPDIR:-/tmp}/rv-e2e.XXXXXX")"
-TMUX_A="rv-e2e-a-$$"
-TMUX_B="rv-e2e-b-$$"
+WORK="$(mktemp -d "${TMPDIR:-/tmp}/plies-e2e.XXXXXX")"
+TMUX_A="plies-e2e-a-$$"
+TMUX_B="plies-e2e-b-$$"
 PASS=0
 
 cleanup() {
@@ -24,26 +24,26 @@ die() {
   for s in "$TMUX_A" "$TMUX_B"; do
     tmux has-session -t "$s" 2>/dev/null && { echo "--- $s ---" >&2; tmux capture-pane -p -t "$s" >&2 || true; }
   done
-  [[ -f "$WORK/rv-a.err" ]] && { echo "--- rv-a stderr ---" >&2; cat "$WORK/rv-a.err" >&2; }
+  [[ -f "$WORK/plies-a.err" ]] && { echo "--- plies-a stderr ---" >&2; cat "$WORK/plies-a.err" >&2; }
   exit 1
 }
 
-# ---- environment: isolated homes, an `rv` on PATH, the stub gh ----
-export RV_HOME="$WORK/rv-home"
+# ---- environment: isolated homes, an `plies` on PATH, the stub gh ----
+export PLIES_HOME="$WORK/plies-home"
 export XDG_CACHE_HOME="$WORK/cache"
 export XDG_CONFIG_HOME="$WORK/config"
 export COLORTERM=truecolor
-mkdir -p "$WORK/bin" "$WORK/ghbin" "$RV_HOME"
-if [[ -n "${RV_BIN:-}" ]]; then
-  ln -s "$(cd "$(dirname "$RV_BIN")" && pwd)/$(basename "$RV_BIN")" "$WORK/bin/rv"
+mkdir -p "$WORK/bin" "$WORK/ghbin" "$PLIES_HOME"
+if [[ -n "${PLIES_BIN:-}" ]]; then
+  ln -s "$(cd "$(dirname "$PLIES_BIN")" && pwd)/$(basename "$PLIES_BIN")" "$WORK/bin/plies"
 else
-  printf '#!/bin/sh\nexec bun "%s/src/index.ts" "$@"\n' "$ROOT" > "$WORK/bin/rv"
-  chmod +x "$WORK/bin/rv"
+  printf '#!/bin/sh\nexec bun "%s/src/index.ts" "$@"\n' "$ROOT" > "$WORK/bin/plies"
+  chmod +x "$WORK/bin/plies"
 fi
 cp "$ROOT/test/fixtures/stub-gh" "$WORK/ghbin/gh"
 export PATH="$WORK/bin:$PATH"
-export RV_CMD="$WORK/bin/rv"
-export RV_STUB_GH_LOG="$WORK/gh.log"
+export PLIES_CMD="$WORK/bin/plies"
+export PLIES_STUB_GH_LOG="$WORK/gh.log"
 
 capture() { tmux capture-pane -p -t "$1"; }
 capture_e() { tmux capture-pane -p -e -t "$1"; }
@@ -60,7 +60,7 @@ type_text() { tmux send-keys -t "$1" -l "$2"; sleep 0.1; }
 wait_live() { # dir
   local deadline=$((SECONDS + 15))
   while ((SECONDS < deadline)); do
-    [[ "$(cd "$1" && rv session list --json)" != "[]" ]] && return 0
+    [[ "$(cd "$1" && plies session list --json)" != "[]" ]] && return 0
     sleep 0.1
   done
   die "no live session in $1"
@@ -80,13 +80,13 @@ say "1. build the fixture repo"
 FIX="$(bun "$ROOT/test/e2e/fixture.ts" "$WORK/fixture")"
 REPO_A="$(echo "$FIX" | python3 -c 'import json,sys;print(json.load(sys.stdin)["a"])')"
 REPO_B="$(echo "$FIX" | python3 -c 'import json,sys;print(json.load(sys.stdin)["b"])')"
-export RV_STUB_GH_PR_JSON="$(echo "$FIX" | python3 -c 'import json,sys;print(json.load(sys.stdin)["prJson"])')"
+export PLIES_STUB_GH_PR_JSON="$(echo "$FIX" | python3 -c 'import json,sys;print(json.load(sys.stdin)["prJson"])')"
 ok "TS, TSX, Python and Go edits, a rename, a binary file and a lockfile change"
 
-# ---- 2. start rv diff ----
-say "2. start rv diff in tmux (160x48)"
+# ---- 2. start plies diff ----
+say "2. start plies diff in tmux (160x48)"
 tmux new-session -d -s "$TMUX_A" -x 160 -y 48 -c "$REPO_A" \
-  "env PATH='$PATH' RV_HOME='$RV_HOME' XDG_CACHE_HOME='$XDG_CACHE_HOME' XDG_CONFIG_HOME='$XDG_CONFIG_HOME' COLORTERM=truecolor rv diff main..feature 2>'$WORK/rv-a.err'; sleep 600"
+  "env PATH='$PATH' PLIES_HOME='$PLIES_HOME' XDG_CACHE_HOME='$XDG_CACHE_HOME' XDG_CONFIG_HOME='$XDG_CONFIG_HOME' COLORTERM=truecolor plies diff main..feature 2>'$WORK/plies-a.err'; sleep 600"
 wait_live "$REPO_A"
 wait_for "$TMUX_A" "Unstacked"
 ok "session is live"
@@ -121,29 +121,29 @@ wait_for "$TMUX_A" "ask agent"
 type_text "$TMUX_A" "Why cache handler3?"
 keys "$TMUX_A" Enter S
 wait "$AGENT" || die "fake agent wait-reply failed"
-grep -qF "ask: Why cache handler3?" "$WORK/agent.out" || die "rv wait did not return the ask"
+grep -qF "ask: Why cache handler3?" "$WORK/agent.out" || die "plies wait did not return the ask"
 wait_for "$TMUX_A" "Because handler3 is the hot path."
 wait_for "$TMUX_A" "reply · agent"
-ok "rv wait returned the ask, and the reply renders inline"
+ok "plies wait returned the ask, and the reply renders inline"
 
 # ---- 6. reviewed marks ----
 say "6. space three times"
 keys "$TMUX_A" space space space
 sleep 0.3
-REVIEWED="$(cd "$REPO_A" && rv status --json | python3 -c 'import json,sys;print(sum(l["reviewed"] for l in json.load(sys.stdin)["layers"]))')"
-[[ "$REVIEWED" == 3 ]] || die "rv status reports $REVIEWED reviewed, expected 3"
-ok "rv status reports 3 reviewed"
+REVIEWED="$(cd "$REPO_A" && plies status --json | python3 -c 'import json,sys;print(sum(l["reviewed"] for l in json.load(sys.stdin)["layers"]))')"
+[[ "$REVIEWED" == 3 ]] || die "plies status reports $REVIEWED reviewed, expected 3"
+ok "plies status reports 3 reviewed"
 
 # ---- 7. export ----
 say "7. export markdown"
 keys "$TMUX_A" E
 wait_for "$TMUX_A" "exported to clipboard"
-snapshot export.md "$REPO_A/.git/rv/export.md"
+snapshot export.md "$REPO_A/.git/plies/export.md"
 
-# ---- 8. rv pr + submit ----
-say "8. rv pr with a stub gh, then submit as Comment"
+# ---- 8. plies pr + submit ----
+say "8. plies pr with a stub gh, then submit as Comment"
 tmux new-session -d -s "$TMUX_B" -x 160 -y 48 -c "$REPO_B" \
-  "env PATH='$WORK/ghbin:$PATH' RV_HOME='$RV_HOME' XDG_CACHE_HOME='$XDG_CACHE_HOME' XDG_CONFIG_HOME='$XDG_CONFIG_HOME' RV_STUB_GH_LOG='$RV_STUB_GH_LOG' RV_STUB_GH_PR_JSON='$RV_STUB_GH_PR_JSON' COLORTERM=truecolor rv pr 7 2>'$WORK/rv-b.err'; sleep 600"
+  "env PATH='$WORK/ghbin:$PATH' PLIES_HOME='$PLIES_HOME' XDG_CACHE_HOME='$XDG_CACHE_HOME' XDG_CONFIG_HOME='$XDG_CONFIG_HOME' PLIES_STUB_GH_LOG='$PLIES_STUB_GH_LOG' PLIES_STUB_GH_PR_JSON='$PLIES_STUB_GH_PR_JSON' COLORTERM=truecolor plies pr 7 2>'$WORK/plies-b.err'; sleep 600"
 wait_live "$REPO_B"
 wait_for "$TMUX_B" "PR #7"
 keys "$TMUX_B" n n j c   # past the binary pseudo-hunk to the first line of cmd/main.go
@@ -157,7 +157,7 @@ keys "$TMUX_B" Enter
 wait_for "$TMUX_B" "(y/n)"
 keys "$TMUX_B" y
 wait_for "$TMUX_B" "submitted: https://github.com/acme/widgets/pull/7"
-python3 - "$RV_STUB_GH_LOG" "$WORK/payload.json" <<'PY'
+python3 - "$PLIES_STUB_GH_LOG" "$WORK/payload.json" <<'PY'
 import json, sys
 calls = [json.loads(l) for l in open(sys.argv[1]) if l.strip()]
 api = [c for c in calls if c["args"][0] == "api"]
@@ -169,12 +169,12 @@ snapshot submit-payload.json "$WORK/payload.json"
 
 # ---- 9. quit ----
 say "9. quit"
-STATE_A="$REPO_A/.git/rv/main..feature.json"
+STATE_A="$REPO_A/.git/plies/main..feature.json"
 keys "$TMUX_A" q
 keys "$TMUX_B" q
 deadline=$((SECONDS + 10))
-until [[ -z "$(ls -A "$RV_HOME/sessions" 2>/dev/null)" ]]; do
-  ((SECONDS < deadline)) || die "registry files left behind: $(ls "$RV_HOME/sessions")"
+until [[ -z "$(ls -A "$PLIES_HOME/sessions" 2>/dev/null)" ]]; do
+  ((SECONDS < deadline)) || die "registry files left behind: $(ls "$PLIES_HOME/sessions")"
   sleep 0.1
 done
 ok "registry files are gone"
@@ -192,7 +192,7 @@ ok "state file has the plan, comments and reviewed marks"
 say "10. restart restores the plan, marks and comments"
 tmux kill-session -t "$TMUX_A" 2>/dev/null || true
 tmux new-session -d -s "$TMUX_A" -x 160 -y 48 -c "$REPO_A" \
-  "env PATH='$PATH' RV_HOME='$RV_HOME' XDG_CACHE_HOME='$XDG_CACHE_HOME' XDG_CONFIG_HOME='$XDG_CONFIG_HOME' COLORTERM=truecolor rv diff main..feature 2>'$WORK/rv-a.err'; sleep 600"
+  "env PATH='$PATH' PLIES_HOME='$PLIES_HOME' XDG_CACHE_HOME='$XDG_CACHE_HOME' XDG_CONFIG_HOME='$XDG_CONFIG_HOME' COLORTERM=truecolor plies diff main..feature 2>'$WORK/plies-a.err'; sleep 600"
 wait_live "$REPO_A"
 wait_for "$TMUX_A" "Cached API and active rows"
 wait_for "$TMUX_A" "3/9 hunks"
@@ -201,10 +201,10 @@ ok "plan, reviewed marks and comments restored"
 
 # ---- 11. phone-sized terminal ----
 say "11. phone-sized terminal (45x20)"
-TMUX_P="rv-e2e-p-$$"
+TMUX_P="plies-e2e-p-$$"
 tmux kill-session -t "$TMUX_A" 2>/dev/null || true
 tmux new-session -d -s "$TMUX_P" -x 45 -y 20 -c "$REPO_A" \
-  "env PATH='$PATH' RV_HOME='$RV_HOME' XDG_CACHE_HOME='$XDG_CACHE_HOME' XDG_CONFIG_HOME='$XDG_CONFIG_HOME' COLORTERM=truecolor rv diff main..feature 2>'$WORK/rv-p.err'; sleep 600"
+  "env PATH='$PATH' PLIES_HOME='$PLIES_HOME' XDG_CACHE_HOME='$XDG_CACHE_HOME' XDG_CONFIG_HOME='$XDG_CONFIG_HOME' COLORTERM=truecolor plies diff main..feature 2>'$WORK/plies-p.err'; sleep 600"
 TMUX_A="$TMUX_P" # so failures dump this pane
 wait_live "$REPO_A"
 wait_for "$TMUX_P" "L1 Cached API"
@@ -227,7 +227,7 @@ keys "$TMUX_P" j Enter
 wait_for "$TMUX_P" "L2 Report formatting and greeting"
 ok "b opens the layers as a full-width overlay and Enter picks one"
 tmux resize-window -t "$TMUX_P" -x 20 -y 6
-wait_for "$TMUX_P" "rv needs at least"
+wait_for "$TMUX_P" "Too small: 20×6."
 tmux resize-window -t "$TMUX_P" -x 45 -y 20
 wait_for "$TMUX_P" "L2 Report"
 ok "too-small screens say so, and recover on resize"
@@ -236,13 +236,13 @@ tmux kill-session -t "$TMUX_P" 2>/dev/null || true
 
 # ---- 12. learning mode ----
 say "12. learning mode explains lines and asks the agent on x"
-TMUX_L="rv-e2e-l-$$"
+TMUX_L="plies-e2e-l-$$"
 tmux new-session -d -s "$TMUX_L" -x 120 -y 40 -c "$REPO_A" \
-  "env PATH='$PATH' RV_HOME='$RV_HOME' XDG_CACHE_HOME='$XDG_CACHE_HOME' XDG_CONFIG_HOME='$XDG_CONFIG_HOME' COLORTERM=truecolor rv diff main..feature --learn 2>'$WORK/rv-l.err'; sleep 600"
+  "env PATH='$PATH' PLIES_HOME='$PLIES_HOME' XDG_CACHE_HOME='$XDG_CACHE_HOME' XDG_CONFIG_HOME='$XDG_CONFIG_HOME' COLORTERM=truecolor plies diff main..feature --learn 2>'$WORK/plies-l.err'; sleep 600"
 TMUX_A="$TMUX_L"
 wait_live "$REPO_A"
 wait_for "$TMUX_L" "Learn · layer"
-[[ "$(cd "$REPO_A" && rv status --json | python3 -c 'import json,sys;print(json.load(sys.stdin)["learning"])')" == True ]] || die "rv status should report learning mode"
+[[ "$(cd "$REPO_A" && plies status --json | python3 -c 'import json,sys;print(json.load(sys.stdin)["learning"])')" == True ]] || die "plies status should report learning mode"
 keys "$TMUX_L" g ']' n j
 wait_for "$TMUX_L" "Learn · unchanged line"
 keys "$TMUX_L" k k
@@ -270,9 +270,9 @@ tmux kill-session -t "$TMUX_L" 2>/dev/null || true
 say "13. a folder of repos (be, fe, config) reviewed as one workspace"
 WS="$WORK/ws/proj"
 bun "$ROOT/test/fixtures/workspace.ts" "$WS" >/dev/null
-TMUX_W="rv-e2e-w-$$"
+TMUX_W="plies-e2e-w-$$"
 tmux new-session -d -s "$TMUX_W" -x 140 -y 40 -c "$WS" \
-  "env PATH='$PATH' RV_HOME='$RV_HOME' XDG_CACHE_HOME='$XDG_CACHE_HOME' XDG_CONFIG_HOME='$XDG_CONFIG_HOME' COLORTERM=truecolor rv diff 2>'$WORK/rv-w.err'; sleep 600"
+  "env PATH='$PATH' PLIES_HOME='$PLIES_HOME' XDG_CACHE_HOME='$XDG_CACHE_HOME' XDG_CONFIG_HOME='$XDG_CONFIG_HOME' COLORTERM=truecolor plies diff 2>'$WORK/plies-w.err'; sleep 600"
 TMUX_A="$TMUX_W"
 wait_live "$WS"
 wait_for "$TMUX_W" "workspace proj (3 repos)"
@@ -288,13 +288,13 @@ wait_for "$TMUX_W" "be src/api.ts"
 ok "an agent inside one repo planned layers across all three"
 keys "$TMUX_W" n space
 sleep 0.3
-[[ "$(cd "$WS" && rv status --json | python3 -c 'import json,sys;print(sum(l["reviewed"] for l in json.load(sys.stdin)["layers"]))')" == 1 ]] || die "workspace status should report 1 reviewed"
+[[ "$(cd "$WS" && plies status --json | python3 -c 'import json,sys;print(sum(l["reviewed"] for l in json.load(sys.stdin)["layers"]))')" == 1 ]] || die "workspace status should report 1 reviewed"
 keys "$TMUX_W" q
 deadline=$((SECONDS + 10))
-until [[ "$(cd "$WS" && rv session list --json)" == "[]" ]]; do ((SECONDS < deadline)) || die "workspace session did not exit"; sleep 0.1; done
+until [[ "$(cd "$WS" && plies session list --json)" == "[]" ]]; do ((SECONDS < deadline)) || die "workspace session did not exit"; sleep 0.1; done
 tmux kill-session -t "$TMUX_W" 2>/dev/null || true
 tmux new-session -d -s "$TMUX_W" -x 140 -y 40 -c "$WS" \
-  "env PATH='$PATH' RV_HOME='$RV_HOME' XDG_CACHE_HOME='$XDG_CACHE_HOME' XDG_CONFIG_HOME='$XDG_CONFIG_HOME' COLORTERM=truecolor rv diff 2>'$WORK/rv-w.err'; sleep 600"
+  "env PATH='$PATH' PLIES_HOME='$PLIES_HOME' XDG_CACHE_HOME='$XDG_CACHE_HOME' XDG_CONFIG_HOME='$XDG_CONFIG_HOME' COLORTERM=truecolor plies diff 2>'$WORK/plies-w.err'; sleep 600"
 wait_live "$WS"
 wait_for "$TMUX_W" "Cache user lookups across the stack"
 wait_for "$TMUX_W" "1/3 hunks"

@@ -54,7 +54,7 @@ describe('watch', () => {
     }
   });
 
-  test('follows a range set with rv reload -- <args> instead of flipping back', async () => {
+  test('follows a range set with plies reload -- <args> instead of flipping back', async () => {
     const dir = repo();
     write(dir, 'c.ts', 'export const c = 1;\n');
     commitAll(dir, 'third');
@@ -72,7 +72,7 @@ describe('watch', () => {
 
   test('--watch is accepted; --no-watch is not a flag', async () => {
     const dir = repo();
-    const env = { ...process.env, RV_HOME: tempDir() };
+    const env = { ...process.env, PLIES_HOME: tempDir() };
     const bad = Bun.spawnSync(['bun', RV, 'diff', '--no-watch', '--headless'], { cwd: dir, env });
     expect(bad.exitCode).toBe(1);
     expect(bad.stderr.toString()).toContain('unknown flag --no-watch');
