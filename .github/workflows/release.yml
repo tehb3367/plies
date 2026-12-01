@@ -1,0 +1,40 @@
+# Publishes plies to npm when a version tag is pushed (git tag v1.0.0 && git push origin v1.0.0).
+# Needs an npm automation token in the repository secret NPM_TOKEN.
+name: release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          registry-url: https://registry.npmjs.org
+
+      - name: Tag matches package.json
+        run: bun run scripts/npm.ts --check-tag "${GITHUB_REF_NAME}"
+
+      - run: bun install --frozen-lockfile
+      - run: bun run typecheck
+      - run: bun test
+
+      - name: Build binaries (macOS arm64, macOS x64, Linux x64)
+        run: bun run build
+
+      - name: Publish the platform packages, then plies
+        run: bun run scripts/npm.ts --publish
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}

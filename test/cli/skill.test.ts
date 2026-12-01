@@ -23,3 +23,11 @@ test('plies --version and help', () => {
   expect(Bun.spawnSync(['bun', RV, 'help']).stdout.toString()).toContain('plies stack set --stdin');
   expect(Bun.spawnSync(['bun', RV, 'bogus']).exitCode).toBe(1);
 });
+
+test('release tag check: the tag must match package.json', () => {
+  const script = resolve(import.meta.dir, '../../scripts/npm.ts');
+  expect(Bun.spawnSync(['bun', script, '--check-tag', 'v1.0.0']).exitCode).toBe(0);
+  const bad = Bun.spawnSync(['bun', script, '--check-tag', 'v9.9.9']);
+  expect(bad.exitCode).toBe(1);
+  expect(bad.stderr.toString()).toContain('does not match package.json version 1.0.0');
+});

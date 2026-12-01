@@ -11,17 +11,24 @@ See [SPEC.md](SPEC.md) for the full build spec (written when the tool was still 
 
 ## Install
 
-Download the binary for your platform from the releases page (`plies-darwin-arm64`, `plies-darwin-x64`,
-`plies-linux-x64`), put it on your `PATH` as `plies`, and make it executable. Or run from source with
-[Bun](https://bun.sh):
+```sh
+npm install -g plies
+plies --version
+```
+
+The package ships a compiled binary for **macOS (Apple silicon and Intel)** and **Linux x64 (glibc)**;
+npm downloads only the one for your machine, so nothing else (not even Bun) is needed. You can also run it
+without installing: `npx plies diff`.
+
+`plies pr` and `plies submit` need the GitHub CLI (`gh`), logged in with `gh auth login`.
+
+From source, with [Bun](https://bun.sh):
 
 ```sh
 bun install
 bun run src/index.ts diff          # or: bun link, then plies diff
 bun run build                      # single binaries in dist/
 ```
-
-`plies pr` and `plies submit` need the GitHub CLI (`gh`), logged in with `gh auth login`.
 
 ## Quick start
 
@@ -240,6 +247,22 @@ quantized to the 256-colour palette.
   range or PR (`~/.plies/workspaces/<id>/plies/` for multi-repo workspaces).
 - `~/.cache/plies/tokens/`: highlighting cache.
 - `~/.plies/plies.log`: diagnostics (grammar failures, worker errors).
+
+## Releasing
+
+plies is published to npm as one small main package, `plies`, plus one package per platform
+(`plies-darwin-arm64`, `plies-darwin-x64`, `plies-linux-x64`) that holds the compiled binary. The main
+package lists the platform packages as optional dependencies, so npm installs only the one matching the
+machine, and its `plies` command is a few lines of Node that run that binary (the same layout esbuild and
+biome use).
+
+1. Bump `version` in `package.json` and commit.
+2. `git tag v<version> && git push origin v<version>`.
+
+The `release` workflow then checks the tag matches, runs the tests, builds all three binaries and publishes
+the platform packages followed by `plies`. It needs an npm automation token in the `NPM_TOKEN` repository
+secret. To try the packages locally first: `bun run build && bun run npm:pack`, then
+`npm install -g dist/npm/plies-linux-x64-<version>.tgz dist/npm/plies-<version>.tgz`.
 
 ## Development
 

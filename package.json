@@ -1,15 +1,19 @@
 {
   "name": "plies",
   "version": "1.0.0",
+  "private": true,
   "description": "Terminal tool for reviewing large PRs as agent-planned layers",
   "type": "module",
-  "bin": { "plies": "src/index.ts" },
+  "bin": {
+    "plies": "src/index.ts"
+  },
   "scripts": {
     "start": "bun run src/index.ts",
     "test": "bun test",
     "typecheck": "tsc --noEmit",
     "e2e": "bash test/e2e.sh",
-    "build": "bun run scripts/build.ts"
+    "build": "bun run scripts/build.ts",
+    "npm:pack": "bun run scripts/npm.ts --pack"
   },
   "dependencies": {
     "@opentui/core": "0.9.9",
