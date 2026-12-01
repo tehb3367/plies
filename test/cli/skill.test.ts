@@ -12,7 +12,8 @@ test('plies skill path extracts SKILL.md with the plies frontmatter', () => {
   const p = r.stdout.toString().trim();
   expect(p).toBe(join(home, 'skill', 'SKILL.md'));
   const text = readFileSync(p, 'utf8');
-  expect(text.startsWith('---\nname: plies\ndescription: Use when a live plies session is open for this repo')).toBe(true);
+  expect(text.startsWith('---\nname: plies\ndescription: Use when the user runs /plies')).toBe(true);
+  expect(text).toContain('plies findings import --stdin');
   expect(text).toContain('plies stack set --stdin');
   expect(text).toContain('Never drop real hunks');
   expect(readFileSync(join(home, 'skill', '.version'), 'utf8').trim()).toBe('1.0.0');

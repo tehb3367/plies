@@ -42,7 +42,7 @@ export type Layer = {
 
 export type Plan = { version: 1; title: string; summary?: string; layers: Layer[] };
 
-export type CommentKind = 'review' | 'ask' | 'note' | 'reply';
+export type CommentKind = 'review' | 'ask' | 'note' | 'reply' | 'finding';
 export type CommentStatus = 'draft' | 'pending' | 'answered' | 'resolved';
 
 export type Comment = {
@@ -61,6 +61,29 @@ export type Comment = {
   postedAt?: string;
   /** Set on asks made in learning mode: answer for someone new to code. */
   learning?: boolean;
+  /** Set on `finding` comments: an automated review finding (for example from Claude Code's /code-review). */
+  finding?: FindingMeta;
+};
+
+export type FindingSeverity = 'important' | 'pre_existing' | 'nit';
+
+export type FindingMeta = {
+  /** Where it came from, e.g. "code-review". */
+  source: string;
+  severity?: FindingSeverity;
+  category?: string;
+  /** One-line label (the finding's short_summary). */
+  short?: string;
+  /** Concrete inputs or state that make it go wrong (failure_scenario). */
+  scenario?: string;
+  verdict?: string;
+  /** The file and line exactly as the finding gave them. */
+  file: string;
+  givenLine?: number;
+  /** True when the line wasn't in the diff and the finding was attached to the nearest hunk instead. */
+  nearby?: boolean;
+  /** The review comment created when the reviewer accepted this finding. */
+  acceptedAs?: string;
 };
 
 export type SavedState = {

@@ -127,3 +127,15 @@ describe('compact rows', () => {
     for (const p of parts.slice(0, -1)) if (p.kind === 'line') expect(/[\s,;(){}\[\]<>=+\-*/|&:]/.test(text[p.end - 1]!)).toBe(true);
   });
 });
+
+test('a folded hunk says how many findings and comments it hides', () => {
+  const h = hunks[0]!;
+  const mk = (id: string, kind: Comment['kind'], status: Comment['status'] = 'pending'): Comment => ({
+    id, hunkId: h.id, author: 'agent', kind, body: 'b', status, createdAt: 'x',
+  });
+  const comments = [mk('c_1', 'finding'), mk('c_2', 'finding'), mk('c_3', 'ask'), mk('c_4', 'finding', 'resolved')];
+  const row = buildRows({ ...base, reviewed: { [h.id]: 'now' }, comments }).rows.find((r) => r.kind === 'collapsed')!;
+  expect(row.kind === 'collapsed' && row.segs.map((s) => s.text).join('')).toContain('(collapsed, 4 lines · 2 findings, 1 comment)');
+  const compactRow = buildRows({ ...base, compact: true, reviewed: { [h.id]: 'now' }, comments }).rows.find((r) => r.kind === 'collapsed')!;
+  expect(compactRow.kind === 'collapsed' && compactRow.segs.map((s) => s.text).join('')).toContain('(4 ⚑2 ✎1)');
+});

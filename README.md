@@ -44,6 +44,34 @@ Then, in your agent (in the same repo): *"plan this review in plies"*. With the 
 the diff with `plies review`, posts a plan with `plies stack set`, and answers your questions with `plies wait` and
 `plies reply`. Without an agent, plies still works: everything sits in one `Unstacked` layer in file order.
 
+## Plan and review in one go: `/plies`
+
+With the skill installed, run `/plies` in your agent (Claude Code, Codex, opencode…) while a plies
+session is open. The agent:
+
+1. reads the diff and posts a layered plan,
+2. runs **your preferred code-review skill** over the same change and puts its findings into plies,
+3. stays in the loop to answer your questions.
+
+Findings appear inline on the lines they're about, coloured by severity (important, pre-existing, nit),
+with a count in the header. `F` jumps to the next one, `a` keeps a finding as your own review comment (so it
+is posted with the review when you submit), and `r` dismisses it. Findings you don't accept are never
+posted.
+
+Which review skill: one you name (`/plies use security-review`), else the one in your config, else one your
+own agent instructions name, else `/code-review` if you have it, else the agent reviews the change itself.
+To pin it:
+
+```toml
+# ~/.config/plies/config.toml or <repo>/.plies.toml
+[review]
+skill = "code-review"
+```
+
+Agents put findings in with `plies findings import`, using the same JSON shape `/code-review` reports
+(`file`, `line`, `summary`, `severity`, `failure_scenario`, …). A finding on a line just outside the diff
+is attached to the nearest chunk; one for a file that isn't in the diff is reported back as skipped.
+
 ## Picking up new changes
 
 Press `R` (or have your agent run `plies reload`) after code changes to reload the diff. With `--worktree`
@@ -73,6 +101,8 @@ if a diff is slow to compute), PR sessions check GitHub for new pushes every 30 
 | `c` | Review comment on the cursor line |
 | `?` | Ask the agent about the cursor line |
 | `e` / `d` / `r` | Edit own comment / delete a draft / resolve thread |
+| `a` | Keep a review finding as your own review comment |
+| `F` | Jump to the next open review finding |
 | `S` | Send all draft asks to the agent |
 | `E` | Export markdown (clipboard via OSC 52, and `<git dir>/plies/export.md`) |
 | `P` | Submit to GitHub (Comment, Approve, Request changes, Draft) |
@@ -199,6 +229,7 @@ repo.
 | `plies note add --hunk <id> --body <md> [--line new:42]` | Agent note |
 | `plies comments [--kind ask] [--pending]` | Comments |
 | `plies reply --to <id> --body <md>` | Answer an ask |
+| `plies findings import --stdin \| --file f.json [--repo <name>] [--source <skill>]` | Add review findings (the `/code-review` JSON shape) |
 | `plies wait [--timeout 600]` | Block until asks arrive or the review ends |
 | `plies navigate --layer\|--hunk\|--comment <id>` | Move the TUI |
 | `plies status` | Progress per layer |

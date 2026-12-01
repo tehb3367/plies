@@ -207,6 +207,7 @@ describe('agent commands', () => {
         { id: 'L2', reviewed: 0, total: 2 },
       ],
       pendingAsks: 0,
+      findings: { open: 0, important: 0 },
       learning: false,
     });
     let nav: unknown = null;
@@ -241,6 +242,42 @@ describe('agent commands', () => {
 
   test('unknown flags are rejected', async () => {
     expect((await plies(['status', '--bogus'])).code).toBe(1);
+  });
+});
+
+describe('review findings over the CLI', () => {
+  test('plies findings import places findings, ignores duplicates, reports skipped files; accept makes a review comment', async () => {
+    const h = session.hunks.find((x) => x.path === 'src/a.ts')!;
+    const line = h.lines.find((l) => l.kind === 'add')!.newNo!;
+    const findings = {
+      findings: [
+        { file: 'src/a.ts', line, severity: 'important', short_summary: 'Wrong constant', summary: 'a is 10 but callers expect 1.', failure_scenario: 'Any caller of a.' },
+        { file: 'src/a.ts', line: 500, severity: 'nit', summary: 'far away' },
+        { file: 'docs/missing.md', line: 1, summary: 'not in diff' },
+      ],
+    };
+    const r = await plies(['findings', 'import', '--stdin', '--source', 'code-review', '--json'], { stdin: JSON.stringify(findings) });
+    expect(r.code).toBe(0);
+    expect(r.json.imported).toBe(2);
+    expect(r.json.nearby).toEqual([{ id: r.json.ids[1], file: 'src/a.ts', line: 500 }]);
+    expect(r.json.skipped).toEqual([{ file: 'docs/missing.md', line: 1, reason: 'docs/missing.md is not in this diff' }]);
+    const again = await plies(['findings', 'import', '--stdin', '--json'], { stdin: JSON.stringify(findings) });
+    expect(again.json).toMatchObject({ imported: 0, duplicates: 2 });
+    const list = await plies(['comments', '--kind', 'finding', '--json']);
+    expect(list.json).toHaveLength(2);
+    expect(list.json[0]).toMatchObject({ kind: 'finding', author: 'agent', status: 'pending', line: { side: 'new', number: line } });
+    expect(list.json[0].finding).toMatchObject({ source: 'code-review', severity: 'important', short: 'Wrong constant', file: 'src/a.ts' });
+    expect((await plies(['status', '--json'])).json.findings).toEqual({ open: 2, important: 1 });
+    const accepted = session.acceptFinding(r.json.ids[0]);
+    expect(accepted).toMatchObject({ kind: 'review', author: 'human', status: 'draft', body: 'a is 10 but callers expect 1.\n\nWhen: Any caller of a.' });
+    expect((await plies(['status', '--json'])).json.findings).toEqual({ open: 1, important: 0 });
+    expect(() => session.acceptFinding(r.json.ids[0])).toThrow('already accepted');
+    const md = await plies(['export', '--md']);
+    expect(md.out).toContain('[finding:important, accepted] a is 10 but callers expect 1. When: Any caller of a.');
+    expect(md.out).toContain('[finding:nit] far away');
+    const bad = await plies(['findings', 'import', '--stdin'], { stdin: '{"findings":[{"summary":"x"}]}' });
+    expect(bad.code).toBe(1);
+    expect(bad.err).toContain('findings[0].file is required');
   });
 });
 

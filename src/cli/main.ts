@@ -19,6 +19,7 @@ Agent commands (all take --json and --session <id>):
   plies note add --hunk <id> --body <md> [--line new:42] [--stdin]
   plies comments [--kind ask] [--pending]
   plies reply --to <commentId> --body <md> [--stdin]
+  plies findings import --stdin | --file f.json [--repo <name>] [--source <skill>]
   plies wait [--timeout 600]
   plies navigate --layer <id> | --hunk <id> | --comment <id>
   plies status
@@ -60,6 +61,8 @@ export async function main(argv: string[], hooks: Hooks): Promise<number> {
       return (await import('./note.ts')).run(rest);
     case 'comments':
       return (await import('./comments.ts')).run(rest);
+    case 'findings':
+      return (await import('./findings.ts')).run(rest);
     case 'reply':
       return (await import('./reply.ts')).run(rest);
     case 'wait':

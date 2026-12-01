@@ -4,6 +4,11 @@ function quote(kind: string, body: string): string {
   return `[${kind}] ${body.trim().replace(/\n+/g, ' ')}`;
 }
 
+function kindLabel(c: Comment): string {
+  if (c.kind !== 'finding') return c.kind;
+  return `finding${c.finding?.severity ? `:${c.finding.severity}` : ''}${c.status === 'resolved' ? (c.finding?.acceptedAs ? ', accepted' : ', dismissed') : ''}`;
+}
+
 function anchorLabel(c: Comment): string {
   return c.line ? ` (line ${c.line.side}:${c.line.number})` : '';
 }
@@ -42,7 +47,7 @@ export function exportMarkdown(plan: Plan, hunks: Hunk[], comments: Comment[], r
       for (const [label, list] of groups) {
         out.push(`### ${h.path} ${h.header}${label}`);
         for (const c of list) {
-          let line = `> ${quote(c.kind, c.body)}`;
+          let line = `> ${quote(kindLabel(c), c.body)}`;
           for (const r of replies.get(c.id) ?? []) line += ` → ${quote('reply', r.body)}`;
           out.push(line);
         }

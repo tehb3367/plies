@@ -44,7 +44,11 @@ async function launch(
     transparent: p.flags.has('transparent') ? flagBool(p, 'transparent') : undefined,
     learn: p.flags.has('learn') ? flagBool(p, 'learn') : undefined,
   });
-  const session = await Session.open(src, resolver, { autoSend: config.asks.autoSend, learning: config.learn });
+  const session = await Session.open(src, resolver, {
+    autoSend: config.asks.autoSend,
+    learning: config.learn,
+    reviewSkill: config.review.skill,
+  });
   const submit = makeSubmitter?.(session);
   const server = startServer(session, { submit });
   // Off unless asked for: R or `plies reload` refreshes by hand.

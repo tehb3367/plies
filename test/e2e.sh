@@ -302,4 +302,26 @@ ok "the workspace plan and reviewed marks are restored on restart"
 keys "$TMUX_W" q
 tmux kill-session -t "$TMUX_W" 2>/dev/null || true
 
+# ---- 14. review findings ----
+say "14. findings from a review skill show inline and can be accepted"
+TMUX_R="plies-e2e-r-$$"
+tmux new-session -d -s "$TMUX_R" -x 150 -y 44 -c "$REPO_A" \
+  "env PATH='$PATH' PLIES_HOME='$PLIES_HOME' XDG_CACHE_HOME='$XDG_CACHE_HOME' XDG_CONFIG_HOME='$XDG_CONFIG_HOME' COLORTERM=truecolor plies diff main..feature 2>'$WORK/plies-r.err'; sleep 600"
+TMUX_A="$TMUX_R"
+wait_live "$REPO_A"
+wait_for "$TMUX_R" "Cached API and active rows"
+(cd "$REPO_A" && bun "$ROOT/test/e2e/fake-agent.ts" review-import) || die "findings import failed"
+wait_for "$TMUX_R" "2 findings"
+keys "$TMUX_R" F
+wait_for "$TMUX_R" "finding · code-review · important"
+wait_for "$TMUX_R" "cache.wrap() is called without a key"
+ok "findings land on their lines, labelled by source and severity, with a count in the header"
+keys "$TMUX_R" a
+wait_for "$TMUX_R" "accepted finding · Cache key ignores id"
+wait_for "$TMUX_R" "review · you · draft"
+[[ "$(cd "$REPO_A" && plies status --json | python3 -c 'import json,sys;print(json.load(sys.stdin)["findings"])')" == "{'open': 1, 'important': 0}" ]] || die "status should show 1 open finding after accepting one"
+ok "a turns a finding into your own review comment"
+keys "$TMUX_R" q
+tmux kill-session -t "$TMUX_R" 2>/dev/null || true
+
 printf '\n\033[32mall %d e2e checks passed\033[0m\n' "$PASS"

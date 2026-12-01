@@ -11,7 +11,7 @@ import type { NavigateTarget, SessionEvent } from '../server/bus.ts';
 import type { SubmitRequest, Submitter } from '../server/server.ts';
 import type { Session } from '../server/session.ts';
 import { buildKeymap, keyString, type RawKey } from './keys.ts';
-import { anchorOf, buildRows, type BuiltRows, type Row } from './rows.ts';
+import { anchorOf, buildRows, isCollapsed, type BuiltRows, type Row } from './rows.ts';
 import { styleLine, type StyledText } from './render.ts';
 import { wrap } from './text.ts';
 import {
@@ -426,6 +426,11 @@ export class Controller {
   navigate(t: NavigateTarget): void {
     if (t.comment) {
       const c = this.session.state.comments.find((x) => x.id === t.comment);
+      // A comment inside a folded (reviewed) hunk can't be seen, so unfold the hunk first.
+      if (c && isCollapsed(c.hunkId, this.session.state.reviewed, this.toggled)) {
+        this.toggled.has(c.hunkId) ? this.toggled.delete(c.hunkId) : this.toggled.add(c.hunkId);
+        this.invalidate();
+      }
       if (c && this.goToHunk(c.hunkId)) {
         const ri = this.rows.rows.findIndex((r) => r.kind === 'text' && r.commentId === c.id);
         if (ri >= 0) {
@@ -595,6 +600,44 @@ export class Controller {
     this.say('draft deleted');
   }
 
+  /** Keep the finding under the cursor as your own review comment. */
+  acceptHere(): void {
+    const c = this.commentHere();
+    if (!c || c.kind !== 'finding') {
+      this.say('put the cursor on a review finding to accept it', 'riskMed');
+      return;
+    }
+    if (c.status === 'resolved') {
+      this.say(c.finding?.acceptedAs ? 'already accepted' : 'this finding was dismissed', 'riskMed');
+      return;
+    }
+    this.session.acceptFinding(c.id);
+    this.say(
+      `kept as your review comment${this.session.src.prNumber !== undefined ? ' — it goes to GitHub when you submit (P)' : ''}`,
+      'riskLow',
+    );
+  }
+
+  /** Jump to the next open finding after the cursor, in any layer. */
+  nextFinding(): void {
+    const s = this.session;
+    const open = s.state.comments.filter((c) => c.kind === 'finding' && c.status !== 'resolved');
+    if (!open.length) {
+      this.say('no open findings', 'muted');
+      return;
+    }
+    const order = this.layers.flatMap((l, li) => l.hunks.map((h, hi) => ({ h, li, hi })));
+    const pos = (c: Comment) => order.findIndex((o) => o.h === c.hunkId);
+    const cur = this.commentHere();
+    const curHunk = this.currentHunkId();
+    const here = cur ? pos(cur) : order.findIndex((o) => o.h === curHunk && o.li === this.layerIdx);
+    const sorted = [...open].sort((a, b) => pos(a) - pos(b) || (a.line?.number ?? 0) - (b.line?.number ?? 0));
+    const curIdx = cur ? sorted.findIndex((c) => c.id === cur.id) : -1;
+    const next = curIdx >= 0 ? sorted[(curIdx + 1) % sorted.length]! : (sorted.find((c) => pos(c) >= here) ?? sorted[0]!);
+    this.navigate({ comment: next.id });
+    this.say(`finding ${sorted.indexOf(next) + 1}/${sorted.length}: ${next.finding?.short ?? next.body.split('\n')[0]}`, 'muted', 5000);
+  }
+
   resolveHere(): void {
     const c = this.commentHere();
     if (!c) {
@@ -747,6 +790,8 @@ export class Controller {
               : 'a question you asked. The agent\'s reply is in the box underneath.'
         : c?.kind === 'reply' ? 'the agent\'s answer to your question.'
         : c?.kind === 'note' ? 'a note the agent left to point out something that isn\'t obvious.'
+        : c?.kind === 'finding'
+          ? `a review finding from ${c.finding?.source ?? 'a review skill'}: a possible problem a code reviewer spotted${c.finding?.severity === 'important' ? ', marked important' : c.finding?.severity === 'nit' ? ' (a minor point)' : ''}. Press ${this.deps.config.keys.accept} to keep it as your own review comment, or ${this.deps.config.keys.resolve} to dismiss it.`
         : 'a review comment: feedback that goes to GitHub when you submit (P), or into the export (E).';
       return { title: 'comment', lines: [`This box is ${what}`] };
     }
@@ -1022,6 +1067,10 @@ export class Controller {
         return this.toggleLearning();
       case 'explain':
         return this.explainHere();
+      case 'accept':
+        return this.acceptHere();
+      case 'nextFinding':
+        return this.nextFinding();
     }
   }
 

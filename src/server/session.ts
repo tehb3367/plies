@@ -1,5 +1,6 @@
 import { groupFiles, hunkBody, hunkStats } from '../core/diff.ts';
 import { exportMarkdown } from '../core/export.ts';
+import { findingBody, parseFindings, placeFinding } from '../core/findings.ts';
 import { loadHunks } from '../core/workspace.ts';
 import { reconcilePlan, validatePlan, type Reconciled, type ValidationResult } from '../core/plan.ts';
 import { randomId } from '../core/registry.ts';
@@ -30,7 +31,7 @@ export function parseLineAnchor(s: string): LineAnchor {
   return { side: m[1] as 'old' | 'new', number: parseInt(m[2]!, 10) };
 }
 
-export type SessionOptions = { autoSend?: boolean; debounceMs?: number; learning?: boolean };
+export type SessionOptions = { autoSend?: boolean; debounceMs?: number; learning?: boolean; reviewSkill?: string };
 
 export class Session {
   readonly bus = new EventBus();
@@ -164,6 +165,7 @@ export class Session {
       head: this.src.headMode === 'commit' ? this.src.head : this.src.headLabel,
       range: this.src.workspace ? this.src.baseLabel : `${this.src.baseLabel}..${this.src.headLabel}`,
       learning: this.learning,
+      ...(this.opts.reviewSkill ? { reviewSkill: this.opts.reviewSkill } : {}),
       ...(this.src.workspace
         ? {
             workspace: this.src.workspace.root,
@@ -201,6 +203,7 @@ export class Session {
         total: l.hunks.length,
       })),
       pendingAsks: this.state.comments.filter((c) => c.kind === 'ask' && c.status === 'pending').length,
+      findings: this.findingCounts(),
       learning: this.learning,
     };
   }
@@ -356,6 +359,99 @@ export class Session {
     this.bus.emit({ type: 'comments', hunkIds: drafts.map((c) => c.hunkId) });
     this.wake();
     return drafts.length;
+  }
+
+  // ---------- review findings ----------
+
+  /** Open (not accepted or dismissed) findings, and how many are marked important. */
+  findingCounts(): { open: number; important: number } {
+    const open = this.state.comments.filter((c) => c.kind === 'finding' && c.status !== 'resolved');
+    return { open: open.length, important: open.filter((c) => c.finding?.severity === 'important').length };
+  }
+
+  /**
+   * Import findings from a review skill (for example /code-review), placing each on the hunk and line it
+   * names. Re-importing the same finding is a no-op. Findings for files outside the diff are reported back.
+   */
+  importFindings(input: unknown, opts: { repo?: string; source?: string } = {}) {
+    const { findings, errors } = parseFindings(input);
+    if (errors.length) throw new SessionError(errors.join('; '));
+    if (opts.repo && this.src.workspace && !this.src.workspace.repos.some((r) => r.name === opts.repo))
+      throw new SessionError(`no repo ${opts.repo} in this workspace`);
+    const source = opts.source?.trim() || 'review';
+    const ids: string[] = [];
+    const nearby: { id: string; file: string; line?: number }[] = [];
+    const skipped: { file: string; line?: number; reason: string }[] = [];
+    let duplicates = 0;
+    const added: Comment[] = [];
+    for (const f of findings) {
+      const at = placeFinding(f, this.hunks, opts.repo);
+      if (!at.ok) {
+        skipped.push({ file: f.file, ...(f.line ? { line: f.line } : {}), reason: at.reason });
+        continue;
+      }
+      const body = findingBody(f);
+      const dup = this.state.comments.some(
+        (c) => c.kind === 'finding' && c.finding?.file === at.path && c.finding?.givenLine === f.line && c.body === body,
+      );
+      if (dup) {
+        duplicates++;
+        continue;
+      }
+      const c: Comment = {
+        id: randomId('c_'),
+        hunkId: at.hunk.id,
+        ...(at.line ? { line: at.line } : {}),
+        author: 'agent',
+        kind: 'finding',
+        body,
+        status: 'pending',
+        createdAt: new Date().toISOString(),
+        finding: {
+          source,
+          ...(f.severity ? { severity: f.severity } : {}),
+          ...(f.category ? { category: f.category } : {}),
+          ...(f.short_summary ? { short: f.short_summary } : {}),
+          ...(f.failure_scenario ? { scenario: f.failure_scenario } : {}),
+          ...(f.verdict ? { verdict: f.verdict } : {}),
+          file: at.path,
+          ...(f.line ? { givenLine: f.line } : {}),
+          ...(at.nearby ? { nearby: true } : {}),
+        },
+      };
+      added.push(c);
+      ids.push(c.id);
+      if (at.nearby) nearby.push({ id: c.id, file: at.path, ...(f.line ? { line: f.line } : {}) });
+    }
+    if (added.length) {
+      this.store.update((s) => s.comments.push(...added));
+      this.bus.emit({ type: 'comments', hunkIds: added.map((c) => c.hunkId) });
+    }
+    return { imported: ids.length, ids, duplicates, nearby, skipped };
+  }
+
+  /** Keep a finding as the reviewer's own review comment (a draft, so it goes to GitHub on submit). */
+  acceptFinding(id: string): Comment {
+    const f = this.find(id);
+    if (f.kind !== 'finding') throw new SessionError(`${id} is a ${f.kind}, not a finding`);
+    if (f.finding?.acceptedAs) throw new SessionError('this finding was already accepted');
+    const c: Comment = {
+      id: randomId('c_'),
+      hunkId: f.hunkId,
+      ...(f.line ? { line: f.line } : {}),
+      author: 'human',
+      kind: 'review',
+      body: f.body,
+      status: 'draft',
+      createdAt: new Date().toISOString(),
+    };
+    this.store.update((s) => {
+      s.comments.push(c);
+      f.status = 'resolved';
+      if (f.finding) f.finding.acceptedAs = c.id;
+    });
+    this.bus.emit({ type: 'comments', hunkIds: [f.hunkId] });
+    return c;
   }
 
   // ---------- agent wait loop ----------

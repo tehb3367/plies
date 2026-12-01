@@ -74,4 +74,19 @@ if (cmd === 'plan') {
   const r = await plies(['stack', 'set', '--stdin', '--json'], JSON.stringify(plan));
   if (r.code !== 0) fail(`workspace plan rejected: ${r.out}${r.err}`);
   console.log(`workspace plan accepted across ${review.json.repos.length} repos`);
+} else if (cmd === 'review-import') {
+  // Step 5 of the skill: findings from a review skill, in the /code-review shape.
+  const findings = {
+    findings: [
+      { file: 'src/api.ts', line: 4, severity: 'important', category: 'correctness', short_summary: 'Cache key ignores id',
+        summary: 'cache.wrap() is called without a key, so every handler3(id) shares one cached value.',
+        failure_scenario: 'handler3("a") then handler3("b") returns the value for "a".' },
+      { file: 'src/view.tsx', line: 36, severity: 'nit', summary: 'Row35 switched from div to span; other rows are divs.' },
+      { file: 'README.md', line: 1, summary: 'not part of this change' },
+    ],
+  };
+  const r = await plies(['findings', 'import', '--stdin', '--source', 'code-review', '--json'], JSON.stringify(findings));
+  if (r.code !== 0) fail(`findings import failed: ${r.out}${r.err}`);
+  if (r.json.imported !== 2 || r.json.skipped.length !== 1) fail(`unexpected import result: ${r.out}`);
+  console.log(`imported ${r.json.imported} findings, skipped ${r.json.skipped.length}`);
 } else fail(`unknown command ${cmd}`);

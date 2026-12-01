@@ -115,6 +115,15 @@ export async function route(session: Session, req: Request, opts: ServerOptions)
       return json({ ok: true });
     }
     if (m === 'GET' && path === '/status') return json(session.status());
+    if (m === 'POST' && path === '/findings') {
+      const b = await body(req);
+      return json(
+        session.importFindings(b.findings ?? b, {
+          repo: typeof b.repo === 'string' ? b.repo : undefined,
+          source: typeof b.source === 'string' ? b.source : undefined,
+        }),
+      );
+    }
     if (m === 'GET' && path === '/export') return json({ markdown: session.exportMarkdown() });
     if (m === 'POST' && path === '/reload') {
       const b = await body(req);

@@ -7,7 +7,7 @@ import { DEFAULT_THEME } from './theme.ts';
 export type KeyAction =
   | 'down' | 'up' | 'halfDown' | 'halfUp' | 'top' | 'bottom' | 'nextHunk' | 'prevHunk' | 'nextLayer' | 'prevLayer'
   | 'nextUnreviewed' | 'focus' | 'reviewed' | 'layerReviewed' | 'expand' | 'comment' | 'ask' | 'edit' | 'delete'
-  | 'resolve' | 'send' | 'export' | 'submit' | 'reload' | 'wrap' | 'sidebar' | 'help' | 'quit' | 'learn' | 'explain';
+  | 'resolve' | 'send' | 'export' | 'submit' | 'reload' | 'wrap' | 'sidebar' | 'help' | 'quit' | 'learn' | 'explain' | 'accept' | 'nextFinding';
 
 export const DEFAULT_KEYS: Record<KeyAction, string> = {
   down: 'j',
@@ -40,6 +40,8 @@ export const DEFAULT_KEYS: Record<KeyAction, string> = {
   quit: 'q',
   learn: 'L',
   explain: 'x',
+  accept: 'a',
+  nextFinding: 'F',
 };
 
 export type Config = {
@@ -51,6 +53,8 @@ export type Config = {
   highlight: HighlightConfig;
   layout: { sidebarWidth: number; wrap: boolean };
   keys: Record<KeyAction, string>;
+  /** The review skill the agent should run when asked to review (for example "code-review"). */
+  review: { skill?: string };
   /** Multi-repo workspaces (read from the workspace folder's .plies.toml). */
   workspace: { repos: string[]; ranges: Record<string, string> };
 };
@@ -64,6 +68,7 @@ export function defaultConfig(): Config {
     highlight: { ...DEFAULT_HIGHLIGHT, skip: [...DEFAULT_HIGHLIGHT.skip] },
     layout: { sidebarWidth: 34, wrap: false },
     keys: { ...DEFAULT_KEYS },
+    review: {},
     workspace: { repos: [], ranges: {} },
   };
 }
@@ -86,6 +91,8 @@ function apply(cfg: Config, raw: Raw, source: string): void {
     if (typeof raw.layout.sidebarWidth === 'number') cfg.layout.sidebarWidth = Math.max(16, Math.floor(raw.layout.sidebarWidth));
     if (typeof raw.layout.wrap === 'boolean') cfg.layout.wrap = raw.layout.wrap;
   }
+  if (isObj(raw.review) && typeof raw.review.skill === 'string' && raw.review.skill.trim())
+    cfg.review.skill = raw.review.skill.trim().replace(/^\//, '');
   if (isObj(raw.workspace)) {
     const w = raw.workspace;
     if (Array.isArray(w.repos)) cfg.workspace.repos = w.repos.filter((r): r is string => typeof r === 'string');

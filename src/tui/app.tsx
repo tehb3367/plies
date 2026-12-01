@@ -61,9 +61,11 @@ function Header({ ctl }: { ctl: Controller }) {
   const pr = s.src.prNumber !== undefined ? ` · PR #${s.src.prNumber}` : '';
   const prog = ctl.progress;
   const compact = ctl.compact;
+  const fc = s.findingCounts();
+  const findings = fc.open ? (compact ? `${fc.open}⚑ · ` : `${fc.open} finding${fc.open === 1 ? '' : 's'} · `) : '';
   const count = compact ? `${prog.reviewed}/${prog.total} · ` : `${prog.reviewed}/${prog.total} hunks · `;
   const agent = compact ? (s.agentWaiting ? 'waiting ' : 'idle ') : `agent ${s.agentWaiting ? 'waiting' : 'idle'} `;
-  const right = count + agent;
+  const right = findings + count + agent;
   const leftRoom = Math.max(4, ctl.width - width(right) - 1);
   const full = compact ? ` plies · ${title}${pr}` : ` plies · ${title} · ${range}${pr}`;
   const left = truncate(full, leftRoom);
@@ -75,6 +77,7 @@ function Header({ ctl }: { ctl: Controller }) {
           { text: left.slice(0, 6), fg: p.focus, bg: p.bg, bold: true },
           { text: left.slice(6), fg: p.fg, bg: p.bg },
           { text: ' '.repeat(gap), bg: p.bg },
+          { text: findings, fg: fc.important ? p.riskHigh : p.riskMed, bg: p.bg, bold: fc.important > 0 },
           { text: count, fg: p.muted, bg: p.bg },
           { text: agent, fg: s.agentWaiting ? p.askBorder : p.muted, bg: p.bg, bold: s.agentWaiting },
         ],
@@ -347,7 +350,9 @@ const HELP: [KeyAction | string, string][] = [
   ['ask', 'ask the agent about the cursor line'],
   ['edit', 'edit your comment'],
   ['delete', 'delete a draft'],
-  ['resolve', 'resolve a thread'],
+  ['resolve', 'resolve a thread, or dismiss a finding'],
+  ['accept', 'keep a review finding as your own review comment'],
+  ['nextFinding', 'jump to the next open review finding'],
   ['send', 'send all draft asks to the agent'],
   ['export', 'export markdown (clipboard + <git dir>/plies/export.md)'],
   ['submit', 'submit the review to GitHub'],

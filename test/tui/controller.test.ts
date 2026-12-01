@@ -347,3 +347,44 @@ describe('multi-repo workspace', () => {
     c.dispose();
   });
 });
+
+describe('review findings in the TUI', () => {
+  beforeEach(setup);
+
+  test('shown inline by severity; F jumps between them; a accepts; r dismisses', () => {
+    const h0 = session.hunks[0]!;
+    const h3 = session.hunks[3]!;
+    const line = (h: typeof h0) => h.lines.find((l) => l.kind === 'add')!.newNo!;
+    const r = session.importFindings(
+      [
+        { file: h0.path, line: line(h0), severity: 'important', short_summary: 'Off by ten', summary: 'v3 is 30 now.' },
+        { file: h3.path, line: line(h3), severity: 'nit', summary: 'Name it better.' },
+      ],
+      { source: 'code-review' },
+    );
+    expect(r.imported).toBe(2);
+    const top = ctl.rows.rows.find((x) => x.kind === 'text' && x.commentId === r.ids[0] && x.key.endsWith(':t'))!;
+    expect(top.kind === 'text' && top.segs[1]!.text).toContain('finding · code-review · important');
+    expect(top.kind === 'text' && top.segs[1]!.role).toBe('riskHigh');
+    press('F');
+    expect(ctl.commentHere()?.id).toBe(r.ids[0]);
+    press('F');
+    expect(ctl.commentHere()?.id).toBe(r.ids[1]);
+    press('F');
+    expect(ctl.commentHere()?.id).toBe(r.ids[0]); // wraps around
+    press('a');
+    const accepted = session.state.comments.find((c) => c.id === r.ids[0])!;
+    expect(accepted.status).toBe('resolved');
+    expect(session.comments({ kind: 'review' })).toHaveLength(1);
+    expect(ctl.explainCursor().lines[0]).toBeDefined();
+    ctl.navigate({ comment: r.ids[1] });
+    press('r');
+    expect(session.findingCounts()).toEqual({ open: 0, important: 0 });
+    const rows = ctl.rows.rows.filter((x) => x.kind === 'text' && (x.commentId === r.ids[0] || x.commentId === r.ids[1]));
+    const text = rows.map((x) => (x.kind === 'text' ? x.segs.map((s) => s.text).join('') : '')).join('\n');
+    expect(text).toContain('✓ accepted finding · Off by ten');
+    expect(text).toContain('✗ dismissed finding · Name it better.');
+    press('F');
+    expect(ctl.flash!.text).toBe('no open findings');
+  });
+});

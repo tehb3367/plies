@@ -105,7 +105,15 @@ function authorLabel(c: Comment): string {
 }
 
 function kindRole(c: Comment): Role {
+  if (c.kind === 'finding')
+    return c.finding?.severity === 'important' ? 'riskHigh' : c.finding?.severity === 'pre_existing' ? 'riskMed' : 'muted';
   return c.kind === 'ask' || c.kind === 'reply' ? 'ask' : c.kind === 'note' ? 'note' : 'review';
+}
+
+/** "important", "pre-existing", "nit" — or the status when a finding has no severity. */
+function findingLabel(c: Comment): string {
+  const sev = c.finding?.severity?.replace('_', '-');
+  return ` finding · ${c.finding?.source ?? 'review'}${sev ? ` · ${sev}` : ''} `;
 }
 
 /** Rows for one comment thread (root plus replies), drawn as boxes. */
@@ -125,7 +133,16 @@ export function threadRows(
       key: `${keyPrefix}:${root.id}`,
       hunkId: root.hunkId,
       commentId: root.id,
-      segs: [{ text: ' '.repeat(indent) }, { text: `✓ resolved ${root.kind} · ${first}`, role: 'muted' }],
+      segs: [
+        { text: ' '.repeat(indent) },
+        {
+          text:
+            root.kind === 'finding'
+              ? `${root.finding?.acceptedAs ? '✓ accepted' : '✗ dismissed'} finding · ${root.finding?.short ?? first}`
+              : `✓ resolved ${root.kind} · ${first}`,
+          role: 'muted',
+        },
+      ],
     });
     return rows;
   }
@@ -135,11 +152,14 @@ export function threadRows(
     const inner = boxW - 4;
     const role = kindRole(c);
     const status = c.kind === 'review' ? (c.postedAt ? 'posted' : c.status) : c.status;
-    const full = ` ${c.kind} · ${authorLabel(c)} · ${status} `;
+    const full = c.kind === 'finding' ? findingLabel(c) : ` ${c.kind} · ${authorLabel(c)} · ${status} `;
     const label = width(full) <= boxW - 3 ? full : ` ${c.kind} · ${status} `.slice(0, Math.max(0, boxW - 3));
     const top = '┌' + label + '─'.repeat(Math.max(0, boxW - 2 - width(label))) + '┐';
     rows.push({ kind: 'text', key: `${keyPrefix}:${c.id}:t`, hunkId: c.hunkId, commentId: c.id, segs: [{ text: ' '.repeat(ind) }, { text: top, role }] });
-    const body = wrap(flattenMarkdown(c.body) || ' ', inner);
+    let text = flattenMarkdown(c.body) || ' ';
+    if (c.kind === 'finding' && c.finding?.nearby && c.finding.givenLine)
+      text = `(line ${c.finding.givenLine} is outside the diff)\n${text}`;
+    const body = wrap(text, inner);
     body.forEach((line, i) => {
       rows.push({
         kind: 'text',
@@ -267,7 +287,17 @@ export function buildRows(input: BuildInput): BuiltRows {
     if (isCollapsed(h.id, reviewed, toggled)) {
       const n = h.lines.length;
       const header = compact ? h.header.replace(/^(@@[^@]*@@).*$/, '$1') : h.header;
-      const tail = compact ? ` (${n})` : ` (collapsed, ${n} line${n === 1 ? '' : 's'})`;
+      // Say what folding hides: open findings and unresolved threads.
+      const hidden = roots.filter((c) => c.hunkId === h.id && c.status !== 'resolved');
+      const findings = hidden.filter((c) => c.kind === 'finding').length;
+      const threads = hidden.length - findings;
+      const extra = [
+        findings ? `${findings} finding${findings === 1 ? '' : 's'}` : '',
+        threads ? `${threads} comment${threads === 1 ? '' : 's'}` : '',
+      ].filter(Boolean);
+      const tail = compact
+        ? ` (${n}${findings ? ` ⚑${findings}` : ''}${threads ? ` ✎${threads}` : ''})`
+        : ` (collapsed, ${n} line${n === 1 ? '' : 's'}${extra.length ? ' · ' + extra.join(', ') : ''})`;
       const room = paneW - 3 - width(` ${header}`) - width(tail);
       rows.push({
         kind: 'collapsed',

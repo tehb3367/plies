@@ -1,6 +1,6 @@
 ---
 name: plies
-description: Use when a live plies session is open for this repo, or the user asks you to plan or walk them through a review in plies. Builds a layered review plan for the diff and answers the reviewer's questions.
+description: Use when the user runs /plies, when a live plies session is open for this repo, or when the user asks you to plan, review or walk them through a change in plies. Builds a layered review plan for the diff, runs the user's preferred code-review skill and puts its findings into plies, then answers the reviewer's questions.
 ---
 
 # plies review
@@ -10,6 +10,11 @@ The human runs the TUI; you drive it only through `plies` CLI commands. Every co
 always pass it and parse the output.
 
 Exit codes: `0` ok, `1` error, `2` plan validation failed, `3` no live session, `4` bad token or version mismatch.
+
+**When the user runs `/plies`** (with no other instructions), do the whole job in order: find the session
+(1), read the change (2), build and submit the plan (3–4), run a code review into plies (5), add notes
+(6), then answer questions in a loop (7). Tell the user in one line when the plan is up and again when the
+findings are in, so they can start reviewing while you work.
 
 ## 1. Find the session
 
@@ -108,7 +113,56 @@ Fix the plan from that JSON and resubmit. Put each `missing` hunk in the layer i
 Once accepted, the TUI switches to layer view. If the diff later changes, `plies stack get --json` returns
 `stale: true` with `newHunks`; place them and resubmit the whole plan.
 
-## 5. Notes, sparingly
+## 5. Run a code review into plies
+
+Run a code-review skill over the same change and put what it finds into plies, so the reviewer sees the
+findings inline, on the lines they're about, inside your layers.
+
+**Which review skill.** Use the first that applies:
+
+1. One the user named for this run (for example `/plies use security-review`).
+2. `reviewSkill` in `plies review --json` (the user set it in `.plies.toml` as `[review] skill = "..."`).
+3. One the user's own instructions (CLAUDE.md, memory, settings) name as their preferred code review.
+4. A skill called `code-review`, if you have one.
+5. Otherwise review the change yourself, looking for real bugs (wrong behaviour, crashes, security,
+   data loss), not style, and report them in the shape below.
+
+**Which change.** Point the skill at exactly what the session shows: the PR number when `prNumber` is set,
+otherwise the session's range (`range`, or `base`..`head`); for `--worktree` and `--staged` sessions, the
+working tree or index. In a workspace, review each repo in `repos` on its own (from that repo's `root`)
+and import each repo's findings with `--repo <name>`. Don't let the skill post comments to GitHub or apply
+fixes: the reviewer decides that in plies. If the skill offers those as options, leave them off.
+
+**Import.** Collect the findings the skill reports (keep only ones it verified, if it says) and send them
+to plies as JSON. This is the same shape `/code-review` reports:
+
+```sh
+plies findings import --stdin --source code-review --json <<'EOF'
+{ "findings": [
+  { "file": "src/session/store.ts", "line": 44,
+    "severity": "important",
+    "short_summary": "Write error is swallowed",
+    "summary": "save() catches the atomicWrite error and returns normally, so callers think it saved.",
+    "failure_scenario": "Disk full during save(): the session is lost on restart and nothing is logged.",
+    "category": "correctness" }
+] }
+EOF
+```
+
+- `file` is the path inside the repo, `line` the line in the **new** version (use the old line for a
+  removed line); leave `line` out for a whole-file finding. `severity` is `important`, `pre_existing` or
+  `nit`. Only `file` and `summary` are required.
+- The result says how many were `imported`, which landed `nearby` (the line was just outside the diff, so
+  plies attached it to the closest hunk) and which were `skipped` (the file isn't in the diff). Don't
+  retry skipped ones; mention them to the user if they matter.
+- Importing the same findings again is harmless; duplicates are ignored. If the code changes and the
+  reviewer reloads, run the review again and import again.
+- Don't also restate findings as notes. The reviewer can accept a finding (it becomes their own review
+  comment and goes to GitHub with the review) or dismiss it.
+
+If no review skill is available and you can't review, skip this step and say so.
+
+## 6. Notes, sparingly
 
 ```sh
 plies note add --hunk <id> --line new:42 --body "Retry is unbounded here; see L4." --json
@@ -118,7 +172,7 @@ Only for things that are not obvious from the code: at most one note per hunk an
 `--line new:<n>` anchors to a line in the new file, `old:<n>` to a deleted line; leave it out to attach the
 note to the whole hunk. Use `--stdin` for long markdown bodies.
 
-## 6. Answer questions in a loop
+## 7. Answer questions in a loop
 
 ```sh
 plies wait --timeout 600 --json
@@ -182,8 +236,9 @@ The reviewer may be new to code. When `"learning": true` appears in `plies revie
 plies already shows a built-in panel that explains diff basics (+ and - lines, hunk headers, file types,
 common keywords), so spend your words on what this particular code means and why it changed.
 
-## 7. Never
+## Never
 
+- Never post review findings to GitHub yourself, or apply a review skill's fixes, unless the user asks.
 - Never run `plies submit` unless the user explicitly asks you to post the review to GitHub.
 - Never call plies' HTTP routes directly or read its registry or state files; use the CLI.
 - Never start `plies diff` or `plies pr` yourself.
