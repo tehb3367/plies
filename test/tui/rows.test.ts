@@ -43,7 +43,7 @@ describe('row model', () => {
     const id = hunks[0]!.id;
     const { rows } = buildRows({ ...base, reviewed: { [id]: 'now' } });
     const c = rows.find((r) => r.kind === 'collapsed')!;
-    expect(c.kind === 'collapsed' && c.segs.map((s) => s.text).join('')).toContain('✓ a.ts @@ -1,3 +1,3 @@ (collapsed, 4 lines)');
+    expect(c.kind === 'collapsed' && c.segs.map((s) => s.text).join('')).toBe(' ✓ a.ts:1  4 lines');
     const again = buildRows({ ...base, reviewed: { [id]: 'now' }, toggled: new Set([id]) });
     expect(again.rows.some((r) => r.kind === 'collapsed')).toBe(false);
   });
@@ -63,8 +63,8 @@ describe('row model', () => {
     const next = rows[idxLine + 1]!;
     expect(next.kind === 'text' && next.commentId).toBe('c_1');
     const top = next.kind === 'text' ? next.segs.map((s) => s.text).join('') : '';
-    expect(top).toContain('ask · you · pending');
-    expect(rows.some((r) => r.kind === 'text' && r.commentId === 'c_2' && r.segs.some((s) => s.text.includes('reply · agent')))).toBe(true);
+    expect(top).toContain('┌ ask · sent ─');
+    expect(rows.some((r) => r.kind === 'text' && r.commentId === 'c_2' && r.segs.some((s) => s.text.includes('agent reply')))).toBe(true);
     const lastLine = rows.findIndex((r) => r.kind === 'line' && r.hunkId === h.id && r.lineIndex === 4);
     expect(rows.slice(lastLine + 1).find((r) => r.kind === 'text' && r.commentId)!.kind === 'text').toBe(true);
     const generalIdx = rows.findIndex((r) => r.kind === 'text' && r.commentId === 'c_3');
@@ -135,7 +135,43 @@ test('a folded hunk says how many findings and comments it hides', () => {
   });
   const comments = [mk('c_1', 'finding'), mk('c_2', 'finding'), mk('c_3', 'ask'), mk('c_4', 'finding', 'resolved')];
   const row = buildRows({ ...base, reviewed: { [h.id]: 'now' }, comments }).rows.find((r) => r.kind === 'collapsed')!;
-  expect(row.kind === 'collapsed' && row.segs.map((s) => s.text).join('')).toContain('(collapsed, 4 lines · 2 findings, 1 comment)');
+  expect(row.kind === 'collapsed' && row.segs.map((s) => s.text).join('')).toContain('4 lines · 2 findings · 1 comment');
   const compactRow = buildRows({ ...base, compact: true, reviewed: { [h.id]: 'now' }, comments }).rows.find((r) => r.kind === 'collapsed')!;
-  expect(compactRow.kind === 'collapsed' && compactRow.segs.map((s) => s.text).join('')).toContain('(4 ⚑2 ✎1)');
+  expect(compactRow.kind === 'collapsed' && compactRow.segs.map((s) => s.text).join('')).toContain('4 ⚑2 ✎1');
+});
+
+describe('only what the reader needs', () => {
+  const text = (r: { kind: string } & { segs?: { text: string }[] }) => (r.segs ?? []).map((s) => s.text).join('');
+
+  test('hunk dividers name the function, not the @@ ranges the gutter already shows', () => {
+    const d = `diff --git a/c.ts b/c.ts\n--- a/c.ts\n+++ b/c.ts\n@@ -1,2 +1,2 @@\n-a\n+b\n c\n@@ -40,2 +40,2 @@ class Store\n-x\n+y\n z\n`;
+    const hs = parseDiff(d);
+    const p = unstackedPlan(hs);
+    const { rows } = buildRows({ ...base, layer: p.layers[0]!, plan: p, hunks: new Map(hs.map((h) => [h.id, h])) });
+    const dividers = rows.filter((r) => r.kind === 'hunk').map(text);
+    expect(dividers).toEqual([' ⋯', ' ⋯ class Store']);
+    expect(rows.map(text).join('\n')).not.toContain('@@');
+  });
+
+  test('file headers skip the usual "modified" status', () => {
+    const { rows } = buildRows(base);
+    const file = rows.find((r) => r.kind === 'text' && r.key.startsWith('f:'))!;
+    expect(text(file)).toBe(' a.ts  +2 −1');
+  });
+
+  test('the layer card does not repeat the layer title', () => {
+    const p = { version: 1 as const, title: 'P', layers: [{ id: 'L1', group: 'Core', title: 'Cached API', why: 'Because.', risk: 'med' as const, hunks: hunks.map((h) => h.id) }] };
+    const { rows } = buildRows({ ...base, layer: p.layers[0]!, plan: p });
+    const card = rows.filter((r) => r.kind === 'text' && r.layerCard).map(text);
+    expect(card).toEqual([' Why: Because.', '']);
+  });
+
+  test('a pseudo-hunk is a single row with the path and what happened', () => {
+    const d = `diff --git a/old.ts b/new.ts\nsimilarity index 100%\nrename from old.ts\nrename to new.ts\ndiff --git a/logo.png b/logo.png\nBinary files a/logo.png and b/logo.png differ\n`;
+    const hs = parseDiff(d);
+    const p = unstackedPlan(hs);
+    const { rows } = buildRows({ ...base, layer: p.layers[0]!, plan: p, hunks: new Map(hs.map((h) => [h.id, h])) });
+    const body = rows.filter((r) => !(r.kind === 'text' && r.layerCard)).map(text).filter(Boolean);
+    expect(body.sort()).toEqual([' logo.png  binary file changed', ' old.ts → new.ts  renamed']);
+  });
 });

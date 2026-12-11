@@ -53,7 +53,8 @@ function rowCells(ctl: Controller, row: Row, cursor: boolean): Cell[] {
 function Header({ ctl }: { ctl: Controller }) {
   const p = ctl.palette;
   const s = ctl.session;
-  const title = s.rec.hasPlan ? s.view.title : 'Unstacked';
+  // Without a plan the pane title already says "Unstacked", so the header just names the range.
+  const title = s.rec.hasPlan ? ` · ${s.view.title}` : '';
   const ws = s.src.workspace;
   const range = ws
     ? `workspace ${ws.name} (${ws.repos.length} repo${ws.repos.length === 1 ? '' : 's'}${s.src.headMode === 'worktree' ? ', worktree' : s.src.headMode === 'index' ? ', staged' : ''})`
@@ -63,11 +64,12 @@ function Header({ ctl }: { ctl: Controller }) {
   const compact = ctl.compact;
   const fc = s.findingCounts();
   const findings = fc.open ? (compact ? `${fc.open}⚑ · ` : `${fc.open} finding${fc.open === 1 ? '' : 's'} · `) : '';
-  const count = compact ? `${prog.reviewed}/${prog.total} · ` : `${prog.reviewed}/${prog.total} hunks · `;
-  const agent = compact ? (s.agentWaiting ? 'waiting ' : 'idle ') : `agent ${s.agentWaiting ? 'waiting' : 'idle'} `;
+  // Only worth a word when the agent is listening: then asks reach it straight away.
+  const agent = s.agentWaiting ? (compact ? ' · listening ' : ' · agent listening ') : ' ';
+  const count = compact ? `${prog.reviewed}/${prog.total}` : `${prog.reviewed}/${prog.total} hunks`;
   const right = findings + count + agent;
   const leftRoom = Math.max(4, ctl.width - width(right) - 1);
-  const full = compact ? ` plies · ${title}${pr}` : ` plies · ${title} · ${range}${pr}`;
+  const full = compact ? ` plies${title || ` · ${range}`}${pr}` : ` plies${title} · ${range}${pr}`;
   const left = truncate(full, leftRoom);
   const gap = Math.max(1, ctl.width - width(left) - width(right));
   return (
@@ -103,15 +105,19 @@ function Footer({ ctl }: { ctl: Controller }) {
     return <Line cells={[{ text: fit(' ' + ctl.flash.text, ctl.width), fg: roleColor(ctl.flash.role, p), bg: p.bg }]} />;
   }
   const k = ctl.deps.config.keys;
-  const show = (a: KeyAction) => (k[a] === 'space' ? 'space' : k[a]);
-  const hint = ctl.learning
+  const show = (a: KeyAction) => k[a];
+  const spc = show('reviewed') === 'space' ? 'spc' : show('reviewed');
+  const drafts = ctl.draftAskCount;
+  // Sending is only something to do once there are drafts.
+  const send = drafts ? (ctl.compact ? [`${show('send')} send ${drafts}`] : [`${show('send')} send ${drafts} ask${drafts === 1 ? '' : 's'}`]) : [];
+  const parts = ctl.learning
     ? ctl.compact
-      ? ` ${show('explain')} explain · ${show('reviewed') === 'space' ? 'spc' : show('reviewed')} ✓ · ${show('nextLayer')} next · ${show('learn')} off · ${show('help')} help`
-      : ` j/k move · ${show('explain')} ask agent to explain · ${show('reviewed')} reviewed · ${show('ask')} ask · ${show('send')} send (${ctl.draftAskCount}) · ${show('nextLayer')}/${show('prevLayer')} layer · ${show('learn')} learning off · ${show('help')} help`
+      ? [`${show('explain')} explain`, `${spc} ✓`, ...send, `${show('learn')} off`, `${show('help')} help`]
+      : [`${show('explain')} explain line`, `${show('reviewed')} reviewed`, `${show('ask')} ask`, ...send, `${show('nextLayer')}/${show('prevLayer')} layer`, `${show('learn')} learning off`, `${show('help')} help`]
     : ctl.compact
-    ? ` ${show('reviewed') === 'space' ? 'spc' : show('reviewed')} ✓ · ${show('comment')} · ${show('ask')} ask · ${show('send')}(${ctl.draftAskCount}) · ${show('sidebar')} layers · ${show('help')} help`
-    : ` ${show('reviewed')} reviewed · ${show('comment')} comment · ${show('ask')} ask agent · ${show('send')} send (${ctl.draftAskCount}) · ${show('nextLayer')}/${show('prevLayer')} layer · ${show('nextHunk')}/${show('prevHunk')} hunk · ${show('help')} help`;
-  return <Line cells={[{ text: fit(hint, ctl.width), fg: p.muted, bg: p.bg }]} />;
+      ? [`${spc} ✓`, ...(drafts ? send : [`${show('comment')} comment`]), `${show('ask')} ask`, `${show('sidebar')} layers`, `${show('help')} help`]
+      : [`${show('reviewed')} reviewed`, `${show('comment')} comment`, `${show('ask')} ask agent`, ...send, `${show('nextLayer')}/${show('prevLayer')} layer`, `${show('nextHunk')}/${show('prevHunk')} hunk`, `${show('help')} help`];
+  return <Line cells={[{ text: fit(' ' + parts.join(' · '), ctl.width), fg: p.muted, bg: p.bg }]} />;
 }
 
 function Sidebar({ ctl, overlay }: { ctl: Controller; overlay: boolean }) {
@@ -122,6 +128,8 @@ function Sidebar({ ctl, overlay }: { ctl: Controller; overlay: boolean }) {
   const lines: { cells: Cell[]; layer?: number }[] = [];
   let lastGroup: string | undefined = undefined;
   const bg = p.sidebarBg;
+  // Low risk is the norm: name only med and high, and drop the column when every layer is low.
+  const riskCol = ctl.layers.some((l) => !isUnstackedId(l.id) && l.risk !== 'low');
   ctl.layers.forEach((l, i) => {
     if (l.group !== lastGroup && l.group) lines.push({ cells: [{ text: fit(' ' + l.group, inner), fg: p.muted, bg, bold: true }] });
     lastGroup = l.group;
@@ -129,10 +137,10 @@ function Sidebar({ ctl, overlay }: { ctl: Controller; overlay: boolean }) {
     const current = i === ctl.layerIdx;
     const selected = focused && i === ctl.sideSel;
     const mark = done === total && total > 0 ? '✓' : current ? '▸' : ' ';
-    const risk = isUnstackedId(l.id) ? '' : l.risk;
+    const risk = riskCol ? ` ${(isUnstackedId(l.id) || l.risk === 'low' ? '' : l.risk).padEnd(4)}` : '';
     const count = `${done}/${total}`;
     const label = l.id === UNSTACKED_ID ? 'Unstacked' : isUnstackedId(l.id) ? l.title : `${l.id === 'Unplaced' ? '' : l.id + ' '}${l.title}`;
-    const tail = ` ${risk.padEnd(4)} ${count}`;
+    const tail = `${risk} ${count}`;
     const head = `${l.group ? ' ' : ''}${mark} `;
     const room = Math.max(4, inner - width(head) - width(tail));
     const rowBg = selected ? p.focus : current ? (p.bg ?? bg) : bg;
@@ -142,7 +150,7 @@ function Sidebar({ ctl, overlay }: { ctl: Controller; overlay: boolean }) {
         [
           { text: head, fg: done === total && total > 0 ? p.riskLow : p.focus, bg: rowBg },
           { text: fit(label, room), fg: p.fg, bg: rowBg, bold: current },
-          { text: ` ${risk.padEnd(4)}`, fg: roleColor(riskRole(l.risk), p), bg: rowBg },
+          { text: risk, fg: roleColor(riskRole(l.risk), p), bg: rowBg },
           { text: ` ${count}`, fg: p.muted, bg: rowBg },
         ],
         inner,
@@ -192,7 +200,7 @@ function MainPane({ ctl }: { ctl: Controller }) {
   const h = ctl.paneHeight;
   const visible = rows.slice(ctl.scroll, ctl.scroll + h);
   const title =
-    l.id === UNSTACKED_ID ? ' Unstacked ' : isUnstackedId(l.id) ? ` ${l.title} · unstacked ` : ` ${l.id === 'Unplaced' ? '' : l.id + ' · '}${truncate(l.title, Math.max(10, ctl.paneWidth - 20))}  risk: ${l.risk} `;
+    l.id === UNSTACKED_ID ? ' Unstacked ' : isUnstackedId(l.id) ? ` ${l.title} · unstacked ` : ` ${l.id === 'Unplaced' ? '' : l.id + ' '}${truncate(l.title, Math.max(10, ctl.paneWidth - 20))} · ${l.risk} risk `;
   const filler = Math.max(0, h - visible.length);
   if (ctl.compact) {
     const prog = ctl.layerProgress(l);
@@ -246,10 +254,11 @@ function EditorBox({ ctl }: { ctl: Controller }) {
   const p = ctl.palette;
   const ed = ctl.editor!;
   const kind = ed.mode === 'edit' ? 'edit comment' : ed.mode === 'ask' ? 'ask agent' : 'review comment';
-  const anchor = ed.line ? ` · line ${ed.line.side}:${ed.line.number}` : ' · hunk';
+  // Lines are numbered in the new file unless the line was deleted.
+  const where = ed.line ? `${ed.line.side === 'old' ? 'old ' : ''}line ${ed.line.number}` : 'hunk';
   const title = ctl.compact
-    ? ` ${ed.mode === 'ask' ? 'ask' : ed.mode === 'edit' ? 'edit' : 'comment'}${ed.line ? ` ${ed.line.side}:${ed.line.number}` : ''} · ⏎ save · Esc `
-    : ` ${kind}${anchor} · Enter save · Ctrl-j newline · Ctrl-e $EDITOR · Esc cancel `;
+    ? ` ${ed.mode === 'ask' ? 'ask' : ed.mode === 'edit' ? 'edit' : 'comment'} · ${where} · ⏎ save · Esc `
+    : ` ${kind} · ${where} · Enter save · Ctrl-j newline · Ctrl-e $EDITOR · Esc cancel `;
   const inner = ctl.width - 2;
   const before = ed.text.slice(0, ed.pos);
   const at = ed.text.slice(ed.pos, ed.pos + 1);
@@ -330,39 +339,59 @@ function LearnPanel({ ctl }: { ctl: Controller }) {
   );
 }
 
-const HELP: [KeyAction | string, string][] = [
-  ['down', 'move cursor down (also ↓)'],
-  ['up', 'move cursor up (also ↑)'],
-  ['halfDown', 'half page down'],
-  ['halfUp', 'half page up'],
-  ['top', 'top of layer'],
-  ['bottom', 'bottom of layer'],
-  ['nextHunk', 'next hunk'],
-  ['prevHunk', 'previous hunk'],
-  ['nextLayer', 'next layer'],
-  ['prevLayer', 'previous layer'],
-  ['nextUnreviewed', 'next unreviewed hunk in any layer'],
-  ['focus', 'switch pane focus; Enter opens a layer'],
-  ['reviewed', 'mark hunk reviewed and move on (again to unmark)'],
-  ['layerReviewed', 'mark the whole layer reviewed'],
-  ['expand', 'expand or collapse the hunk'],
-  ['comment', 'review comment on the cursor line'],
-  ['ask', 'ask the agent about the cursor line'],
-  ['edit', 'edit your comment'],
-  ['delete', 'delete a draft'],
-  ['resolve', 'resolve a thread, or dismiss a finding'],
-  ['accept', 'keep a review finding as your own review comment'],
-  ['nextFinding', 'jump to the next open review finding'],
-  ['send', 'send all draft asks to the agent'],
-  ['export', 'export markdown (clipboard + <git dir>/plies/export.md)'],
-  ['submit', 'submit the review to GitHub'],
-  ['reload', 'reload the diff'],
-  ['wrap', 'toggle line wrap'],
-  ['sidebar', 'toggle the layers pane'],
-  ['learn', 'learning mode: plain-language explanations of each line'],
-  ['explain', 'ask the agent to explain the cursor line for a beginner'],
-  ['help', 'this help'],
-  ['quit', 'quit'],
+/** Help, grouped; keys that are a pair (down/up, next/previous) share a line. */
+const HELP: { section: string; rows: [(KeyAction | string)[], string][] }[] = [
+  {
+    section: 'Move',
+    rows: [
+      [['down', 'up'], 'down / up (arrows work too)'],
+      [['halfDown', 'halfUp'], 'half page down / up'],
+      [['top', 'bottom'], 'top / bottom of the layer'],
+      [['nextHunk', 'prevHunk'], 'next / previous hunk'],
+      [['nextLayer', 'prevLayer'], 'next / previous layer'],
+      [['nextUnreviewed'], 'next unreviewed hunk in any layer'],
+      [['nextFinding'], 'next open review finding'],
+      [['focus'], 'switch pane; Enter opens a layer'],
+    ],
+  },
+  {
+    section: 'Review',
+    rows: [
+      [['reviewed'], 'mark the hunk reviewed and move on (again to unmark)'],
+      [['layerReviewed'], 'mark the whole layer reviewed'],
+      [['expand'], 'fold or unfold the hunk'],
+      [['comment'], 'comment on the cursor line'],
+      [['edit', 'delete'], 'edit your comment / delete a draft'],
+      [['resolve'], 'resolve a thread, or dismiss a finding'],
+      [['accept'], 'keep a finding as your own comment'],
+    ],
+  },
+  {
+    section: 'Agent',
+    rows: [
+      [['ask'], 'ask about the cursor line'],
+      [['send'], 'send your draft asks'],
+      [['explain'], 'explain the cursor line for a beginner'],
+      [['learn'], 'learning mode on / off'],
+    ],
+  },
+  {
+    section: 'Finish',
+    rows: [
+      [['export'], 'export markdown to the clipboard and a file'],
+      [['submit'], 'submit the review to GitHub'],
+      [['quit'], 'quit'],
+    ],
+  },
+  {
+    section: 'View',
+    rows: [
+      [['reload'], 'reload the diff'],
+      [['wrap'], 'line wrap on / off'],
+      [['sidebar'], 'layers pane on / off'],
+      [['help'], 'this help'],
+    ],
+  },
 ];
 
 function CenterBox({ ctl, title, lines, color, scroll = 0 }: { ctl: Controller; title: string; lines: Cell[][]; color: string; scroll?: number }) {
@@ -401,18 +430,22 @@ function Overlay({ ctl }: { ctl: Controller }) {
   const bg = p.sidebarBg ?? p.bg;
   if (o.type === 'help') {
     const keys = ctl.deps.config.keys as Record<string, string>;
-    const keyW = Math.max(...HELP.map(([a]) => width(keys[a] ?? a))) + 2;
-    const descW = Math.max(8, (ctl.compact ? ctl.width : Math.min(ctl.width - 4, 80)) - 2 - keyW);
+    const keyText = (as: string[]) => as.map((a) => keys[a] ?? a).join(' / ');
+    const keyW = Math.max(...HELP.flatMap((g) => g.rows.map(([as]) => width(keyText(as))))) + 3;
+    const descW = Math.max(8, (ctl.compact ? ctl.width : Math.min(ctl.width - 4, 72)) - 2 - keyW);
     const lines: Cell[][] = [];
-    for (const [a, d] of HELP) {
-      wrap(d, descW).forEach((part, i) =>
-        lines.push([
-          { text: i === 0 ? ` ${(keys[a] ?? a).padEnd(keyW - 1)}` : ' '.repeat(keyW), fg: p.focus, bg, bold: true },
-          { text: part, fg: p.fg, bg },
-        ]),
-      );
+    for (const g of HELP) {
+      lines.push([{ text: ' ' + g.section, fg: p.muted, bg, bold: true }]);
+      for (const [as, d] of g.rows) {
+        wrap(d, descW).forEach((part, i) =>
+          lines.push([
+            { text: i === 0 ? `  ${keyText(as).padEnd(keyW - 2)}` : ' '.repeat(keyW), fg: p.focus, bg, bold: true },
+            { text: part, fg: p.fg, bg },
+          ]),
+        );
+      }
     }
-    for (const part of wrap('mouse: wheel scrolls, click a layer to open it. j/k scroll this help, any other key closes it.', descW + keyW - 1))
+    for (const part of wrap('Mouse: the wheel scrolls, clicking a layer opens it. j/k scroll this help; any other key closes it.', descW + keyW - 1))
       lines.push([{ text: ' ' + part, fg: p.muted, bg }]);
     return <CenterBox ctl={ctl} title=" Help " lines={lines} color={p.focus} scroll={o.scroll} />;
   }

@@ -774,7 +774,8 @@ export class Controller {
     }
     if (row.kind === 'hunk') {
       const h = s.hunkMap.get(row.hunkId)!;
-      return { title: 'hunk', lines: [explainHunkHeader(h), `Press ${this.deps.config.keys.reviewed} when you've read it to mark it reviewed.`] };
+      const file = h.pseudo ? [explainFileType(h.path), explainFileStatus(h.fileStatus, h.oldPath)] : [];
+      return { title: h.pseudo ? 'file' : 'hunk', lines: [...file, explainHunkHeader(h), `Press ${this.deps.config.keys.reviewed} when you've read it to mark it reviewed.`] };
     }
     if (row.kind === 'collapsed') {
       return { title: 'reviewed', lines: [`You marked this chunk reviewed, so it is folded away. Press ${this.deps.config.keys.expand} to open it again.`] };

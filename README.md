@@ -172,7 +172,7 @@ For people who don't read code yet but want to learn from reviewing it. Turn it 
 `plies diff --learn` (or `plies pr <n> --learn`), `learn = true` in the config, or `L` at any time.
 
 - **Learn panel:** a panel under the diff explains whatever the cursor is on, with no agent needed:
-  what green `+` and red `-` lines mean, what a hunk's `@@ -40,6 +40,9 @@` address says, what kind of
+  what green `+` and red `-` lines mean, which lines of the old and new file a hunk covers, what kind of
   file this is (TypeScript, Python, Go, a lockfile, an image…), what each risk level means, and the code
   words on the current line (`import`, `async`, `await`, `=>`, `def`, `func`, JSX tags, comments, strings
   and more).

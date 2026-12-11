@@ -115,7 +115,7 @@ ok "keywords use Synthwave '84 #FEDE5D as a truecolor escape"
 say "5. ask the agent, the agent replies"
 (cd "$REPO_A" && bun "$ROOT/test/e2e/fake-agent.ts" wait-reply > "$WORK/agent.out") &
 AGENT=$!
-wait_for "$TMUX_A" "agent waiting"
+wait_for "$TMUX_A" "agent listening"
 keys "$TMUX_A" n j '?'
 wait_for "$TMUX_A" "ask agent"
 type_text "$TMUX_A" "Why cache handler3?"
@@ -123,7 +123,7 @@ keys "$TMUX_A" Enter S
 wait "$AGENT" || die "fake agent wait-reply failed"
 grep -qF "ask: Why cache handler3?" "$WORK/agent.out" || die "plies wait did not return the ask"
 wait_for "$TMUX_A" "Because handler3 is the hot path."
-wait_for "$TMUX_A" "reply · agent"
+wait_for "$TMUX_A" "agent reply"
 ok "plies wait returned the ask, and the reply renders inline"
 
 # ---- 6. reviewed marks ----
@@ -209,7 +209,7 @@ TMUX_A="$TMUX_P" # so failures dump this pane
 wait_live "$REPO_A"
 wait_for "$TMUX_P" "L1 Cached API"
 capture "$TMUX_P" | grep -q "┌─ Layers" && die "the layers pane should not be docked at 45 columns"
-capture "$TMUX_P" | head -1 | grep -qF "3/9 · idle" || die "compact header missing"
+capture "$TMUX_P" | head -1 | grep -qE "3/9 *$" || die "compact header missing"
 capture "$TMUX_P" | tail -1 | grep -qF "b layers" || die "compact footer missing"
 keys "$TMUX_P" n n n j
 wait_for "$TMUX_P" "33  export const Row32"
@@ -253,7 +253,7 @@ wait_for "$TMUX_L" "import — brings in other packages this file uses."
 ok "the Learn panel explains files, lines and code words"
 (cd "$REPO_A" && bun "$ROOT/test/e2e/fake-agent.ts" explain-reply > "$WORK/explain.out") &
 AGENT=$!
-wait_for "$TMUX_L" "agent waiting"
+wait_for "$TMUX_L" "agent listening"
 keys "$TMUX_L" x
 wait "$AGENT" || die "fake agent explain-reply failed"
 grep -qF "explain: Explain this line to me like I'm new to code" "$WORK/explain.out" || die "x did not reach the agent"
@@ -318,7 +318,7 @@ wait_for "$TMUX_R" "cache.wrap() is called without a key"
 ok "findings land on their lines, labelled by source and severity, with a count in the header"
 keys "$TMUX_R" a
 wait_for "$TMUX_R" "accepted finding · Cache key ignores id"
-wait_for "$TMUX_R" "review · you · draft"
+wait_for "$TMUX_R" "┌ comment ─"
 [[ "$(cd "$REPO_A" && plies status --json | python3 -c 'import json,sys;print(json.load(sys.stdin)["findings"])')" == "{'open': 1, 'important': 0}" ]] || die "status should show 1 open finding after accepting one"
 ok "a turns a finding into your own review comment"
 keys "$TMUX_R" q

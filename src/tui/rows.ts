@@ -1,6 +1,6 @@
 import { hunkStats } from '../core/diff.ts';
 import type { Comment, Hunk, Layer, Plan } from '../core/types.ts';
-import { UNPLACED_ID, isUnstackedId } from '../core/types.ts';
+import { isUnstackedId } from '../core/types.ts';
 import { RISK_BLURB } from '../core/glossary.ts';
 import { TAB_WIDTH, flattenMarkdown, width, wrap } from './text.ts';
 
@@ -93,6 +93,21 @@ export function shortenPath(path: string, max: number): string {
   return '…' + [...out].slice(-(max - 1)).join('');
 }
 
+/** The function or section a hunk sits in: the text after the second @@ of its header. */
+export function hunkContext(h: Hunk): string {
+  return h.pseudo ? '' : h.header.replace(/^@@[^@]*@@\s*/, '').trim();
+}
+
+/** First line of a hunk, counted in the new file (or the old one when the hunk only deletes). */
+export function hunkStart(h: Hunk): number {
+  return h.newLines ? h.newStart : h.oldStart;
+}
+
+/** Pseudo-hunks stand for a whole file; say what happened to it without repeating the path. */
+function pseudoLabel(h: Hunk): string {
+  return h.header.startsWith('rename ') ? 'renamed' : h.header;
+}
+
 function lineAnchorMatches(c: Comment, h: Hunk, idx: number): boolean {
   if (!c.line) return false;
   const l = h.lines[idx]!;
@@ -100,8 +115,13 @@ function lineAnchorMatches(c: Comment, h: Hunk, idx: number): boolean {
   return l.kind !== 'add' && l.oldNo === c.line.number;
 }
 
-function authorLabel(c: Comment): string {
-  return c.author === 'human' ? 'you' : 'agent';
+/** A box's label: what it is, plus a status only when there is something to act on. */
+export function commentLabel(c: Comment): string {
+  if (c.kind === 'finding') return findingLabel(c);
+  if (c.kind === 'reply') return ' agent reply ';
+  if (c.kind === 'note') return ' agent note ';
+  if (c.kind === 'ask') return c.status === 'draft' ? ' ask · draft ' : c.status === 'pending' ? ' ask · sent ' : ' ask ';
+  return c.postedAt ? ' comment · posted ' : ' comment ';
 }
 
 function kindRole(c: Comment): Role {
@@ -139,7 +159,7 @@ export function threadRows(
           text:
             root.kind === 'finding'
               ? `${root.finding?.acceptedAs ? '✓ accepted' : '✗ dismissed'} finding · ${root.finding?.short ?? first}`
-              : `✓ resolved ${root.kind} · ${first}`,
+              : `✓ resolved · ${first}`,
           role: 'muted',
         },
       ],
@@ -151,9 +171,8 @@ export function threadRows(
     const boxW = Math.max(Math.min(12, paneWidth - ind), Math.min(72, paneWidth - ind - 1));
     const inner = boxW - 4;
     const role = kindRole(c);
-    const status = c.kind === 'review' ? (c.postedAt ? 'posted' : c.status) : c.status;
-    const full = c.kind === 'finding' ? findingLabel(c) : ` ${c.kind} · ${authorLabel(c)} · ${status} `;
-    const label = width(full) <= boxW - 3 ? full : ` ${c.kind} · ${status} `.slice(0, Math.max(0, boxW - 3));
+    const full = commentLabel(c);
+    const label = width(full) <= boxW - 3 ? full : full.slice(0, Math.max(0, boxW - 3));
     const top = '┌' + label + '─'.repeat(Math.max(0, boxW - 2 - width(label))) + '┐';
     rows.push({ kind: 'text', key: `${keyPrefix}:${c.id}:t`, hunkId: c.hunkId, commentId: c.id, segs: [{ text: ' '.repeat(ind) }, { text: top, role }] });
     let text = flattenMarkdown(c.body) || ' ';
@@ -205,20 +224,14 @@ export function buildRows(input: BuildInput): BuiltRows {
   const cardText = (key: string, segs: Seg[]) => rows.push({ kind: 'text', key, segs, layerCard: true });
   const isUnstacked = isUnstackedId(layer.id);
   if (isUnstacked) {
+    // The pane title already says "Unstacked"; the card only says how to get a plan.
     const repo = layer.id.includes(':') ? layer.title : null;
-    cardText('card:title', [
-      ...(repo ? [{ text: ` ${repo}`, role: 'repo' as Role, bold: true }, { text: ' · unstacked', role: 'muted' as Role }] : [{ text: ' Unstacked', bold: true }]),
-      { text: ' · no plan yet', role: 'muted' },
-    ]);
     const text = repo
-      ? `Every change in ${repo}, in file order. The other repos in this workspace are listed as their own layers. Ask your agent to plan this review across all of them with the plies skill.`
-      : 'Every hunk in file order. Ask your agent to plan this review with the plies skill (plies skill path).';
+      ? `No plan yet: every change in ${repo}, in file order. Run /plies in your agent to plan across all the repos.`
+      : 'No plan yet: every hunk in file order. Run /plies in your agent to plan this review.';
     for (const [i, l] of wrap(text, paneW - 2).entries()) cardText(`card:why${i}`, [{ text: ' ' + l, role: 'muted' }]);
   } else {
-    cardText('card:title', [
-      { text: ` ${layer.id === UNPLACED_ID ? '' : layer.id + ' · '}${layer.title}`, bold: true },
-      ...(layer.group ? [{ text: `  (${layer.group})`, role: 'muted' as Role }] : []),
-    ]);
+    // The pane title and the layers pane already name the layer and its group.
     const why = flattenMarkdown(layer.why);
     if (why && compact) {
       wrap(why, paneW - 2).forEach((l, i) => cardText(`card:why${i}`, [{ text: ' ' + l }]));
@@ -260,7 +273,7 @@ export function buildRows(input: BuildInput): BuiltRows {
       );
     }
   }
-  rows.push({ kind: 'text', key: 'card:blank', segs: [{ text: '' }], layerCard: true });
+  if (rows.length) rows.push({ kind: 'text', key: 'card:blank', segs: [{ text: '' }], layerCard: true });
 
   // ---- hunks ----
   const roots = comments.filter((c) => c.kind !== 'reply');
@@ -284,39 +297,55 @@ export function buildRows(input: BuildInput): BuiltRows {
   const commentIndent = compact ? 2 : gw;
   for (const h of layerHunks) {
     const done = Boolean(reviewed[h.id]);
-    if (isCollapsed(h.id, reviewed, toggled)) {
+    const hidden = roots.filter((c) => c.hunkId === h.id && c.status !== 'resolved');
+    if (isCollapsed(h.id, reviewed, toggled) || h.pseudo) {
+      // One row: path, where in the file (or what happened to it), and what folding hides.
       const n = h.lines.length;
-      const header = compact ? h.header.replace(/^(@@[^@]*@@).*$/, '$1') : h.header;
-      // Say what folding hides: open findings and unresolved threads.
-      const hidden = roots.filter((c) => c.hunkId === h.id && c.status !== 'resolved');
       const findings = hidden.filter((c) => c.kind === 'finding').length;
       const threads = hidden.length - findings;
+      const folded = !h.pseudo || hidden.length > 0;
       const extra = [
+        !h.pseudo ? `${n} line${n === 1 ? '' : 's'}` : '',
         findings ? `${findings} finding${findings === 1 ? '' : 's'}` : '',
         threads ? `${threads} comment${threads === 1 ? '' : 's'}` : '',
       ].filter(Boolean);
-      const tail = compact
-        ? ` (${n}${findings ? ` ⚑${findings}` : ''}${threads ? ` ✎${threads}` : ''})`
-        : ` (collapsed, ${n} line${n === 1 ? '' : 's'}${extra.length ? ' · ' + extra.join(', ') : ''})`;
-      const room = paneW - 3 - width(` ${header}`) - width(tail);
+      const ctx = hunkContext(h);
+      const where = h.pseudo ? `  ${pseudoLabel(h)}` : `:${hunkStart(h)}`;
+      const after = !h.pseudo && ctx && !compact ? `  ${ctx}` : '';
+      const tail = !folded || !isCollapsed(h.id, reviewed, toggled)
+        ? ''
+        : compact
+          ? `  ${h.pseudo ? '' : n}${findings ? ` ⚑${findings}` : ''}${threads ? ` ✎${threads}` : ''}`.trimEnd()
+          : `  ${extra.join(' · ')}`;
+      const room = paneW - 3 - width(where) - width(after) - width(tail);
       rows.push({
-        kind: 'collapsed',
+        kind: isCollapsed(h.id, reviewed, toggled) ? 'collapsed' : 'hunk',
         key: `h:${h.id}`,
         hunkId: h.id,
         segs: [
           { text: ' ' },
-          { text: done ? '✓ ' : '▸ ', role: done ? 'riskLow' : 'muted' },
-          ...pathSegs(h, compact ? Math.max(8, room) : Infinity, false),
-          { text: ` ${header}`, role: 'hunk' },
-          { text: tail, role: 'muted' },
+          // A pseudo-hunk has nothing to unfold, so no ▸ until it is reviewed.
+          ...(done ? [{ text: '✓ ', role: 'riskLow' as Role }] : h.pseudo ? [] : [{ text: '▸ ', role: 'muted' as Role }]),
+          ...pathSegs(h, compact ? Math.max(8, room) : Infinity, Boolean(h.pseudo)),
+          { text: where, role: h.pseudo ? 'muted' : 'hunk' },
+          ...(after ? [{ text: after, role: 'hunk' as Role }] : []),
+          ...(tail ? [{ text: tail, role: 'muted' as Role }] : []),
         ],
       });
-      prevPath = null; // show the file header again after a collapsed hunk
+      prevPath = null; // show the file header again after a one-row hunk
+      if (!isCollapsed(h.id, reviewed, toggled)) {
+        // A pseudo-hunk has no lines, but its threads still belong under it.
+        for (const c of roots.filter((x) => x.hunkId === h.id))
+          rows.push(...threadRows(c, repliesOf.get(c.id) ?? [], commentIndent, paneW, `c:${h.id}`));
+        rows.push({ kind: 'text', key: `gap:${h.id}`, hunkId: h.id, segs: [{ text: '' }] });
+      }
       continue;
     }
     if (h.path !== prevPath) {
       const t = fileTotals.get(h.path)!;
-      const stats = `  ${h.fileStatus}  +${t.added} −${t.removed}`;
+      // "modified" is the usual case, so only an unusual status is worth a word.
+      const status = h.fileStatus === 'modified' ? '' : `  ${h.fileStatus}`;
+      const stats = `${status}  +${t.added} −${t.removed}`;
       rows.push({
         kind: 'text',
         key: `f:${h.id}`,
@@ -324,7 +353,8 @@ export function buildRows(input: BuildInput): BuiltRows {
         segs: [
           { text: ' ' },
           ...pathSegs(h, compact ? Math.max(8, paneW - 2 - width(stats)) : Infinity, true),
-          { text: `  ${h.fileStatus}  `, role: 'muted' },
+          ...(status ? [{ text: status, role: 'muted' as Role }] : []),
+          { text: '  ' },
           { text: `+${t.added}`, role: 'add' },
           { text: ' ' },
           { text: `−${t.removed}`, role: 'del' },
@@ -332,14 +362,16 @@ export function buildRows(input: BuildInput): BuiltRows {
       });
       prevPath = h.path;
     }
+    // The gutter already numbers every line, so the divider only names the function or section.
+    const ctx = hunkContext(h);
     rows.push({
       kind: 'hunk',
       key: `h:${h.id}`,
       hunkId: h.id,
       segs: [
         { text: ' ' },
-        ...(done ? [{ text: '✓ ', role: 'riskLow' as Role }] : []),
-        { text: h.header, role: 'hunk' },
+        done ? { text: '✓', role: 'riskLow' } : { text: '⋯', role: 'muted' },
+        ...(ctx ? [{ text: ' ' + ctx, role: 'hunk' as Role }] : []),
       ],
     });
     const hunkRoots = roots.filter((c) => c.hunkId === h.id);

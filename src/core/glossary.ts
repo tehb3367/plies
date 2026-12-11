@@ -61,14 +61,14 @@ export function explainFileStatus(status: FileStatus, oldPath?: string): string 
   return STATUS[status];
 }
 
-/** "@@ -40,6 +40,9 @@ class Foo" in words. */
+/** A hunk's divider row (from "@@ -40,6 +40,9 @@ class Foo") in words. */
 export function explainHunkHeader(h: Hunk): string {
   if (h.pseudo) return `This chunk stands for the whole file: ${h.header}.`;
   const ctx = h.header.replace(/^@@[^@]*@@\s*/, '');
-  const where = ctx ? ` The text after the second @@ (“${ctx.trim()}”) is the nearest function or section above, to help you find your place.` : '';
+  const where = ctx ? ` The text on this row (“${ctx.trim()}”) is the nearest function or section above, to help you find your place.` : '';
   const span = (start: number, n: number, side: string) =>
     n === 0 ? `nothing in the ${side} file` : `${n} line${n === 1 ? '' : 's'} starting at line ${start} of the ${side} file`;
-  return `A "hunk" is one chunk of changes. The @@ line is its address: it covers ${span(h.oldStart, h.oldLines, 'old')}, and ${span(h.newStart, h.newLines, 'new')}.${where}`;
+  return `A "hunk" is one chunk of changes. It covers ${span(h.oldStart, h.oldLines, 'old')}, and ${span(h.newStart, h.newLines, 'new')}.${where}`;
 }
 
 /** What a diff line's colour and sign mean. */
