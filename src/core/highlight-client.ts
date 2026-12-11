@@ -6,12 +6,15 @@ import { loadTheme } from './theme.ts';
 import type { DiffSource } from './types.ts';
 
 /**
- * Where the worker entry lives. From source it sits next to this file. In a `bun build --compile`
- * binary every module is bundled into the root entry, and the worker entry is stored relative to the
- * common source root (src/), so it is at core/highlight-worker.ts beside the binary's bundle.
+ * Where the worker entry lives. From source, and in a `bun build --compile --aot` binary (which keeps
+ * each module at its own path), it sits next to this file. In a plain `--compile` binary every module
+ * is bundled into the root entry, and the worker entry is stored relative to the common source root
+ * (src/), so it is at core/highlight-worker.ts beside the binary's bundle.
  */
 export function workerUrl(metaUrl = import.meta.url): string {
-  if (metaUrl.includes('$bunfs')) return new URL('./core/highlight-worker.ts', metaUrl).href;
+  if (metaUrl.includes('$bunfs') && !metaUrl.endsWith('/core/highlight-client.ts')) {
+    return new URL('./core/highlight-worker.ts', metaUrl).href;
+  }
   return new URL('./highlight-worker.ts', metaUrl).href;
 }
 

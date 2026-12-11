@@ -138,4 +138,6 @@ test('worker URL resolves next to the client from source and under core/ in a co
   const { workerUrl } = await import('../../src/core/highlight-client.ts');
   expect(workerUrl('file:///repo/src/core/highlight-client.ts')).toBe('file:///repo/src/core/highlight-worker.ts');
   expect(workerUrl('file:///$bunfs/root/plies-linux-x64')).toBe('file:///$bunfs/root/core/highlight-worker.ts');
+  // --aot keeps modules at their own paths
+  expect(workerUrl('file:///$bunfs/root/core/highlight-client.ts')).toBe('file:///$bunfs/root/core/highlight-worker.ts');
 });

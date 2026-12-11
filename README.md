@@ -301,5 +301,9 @@ secret. To try the packages locally first: `bun run build && bun run npm:pack`, 
 bun test                # unit and integration tests
 bun run typecheck
 bash test/e2e.sh        # end-to-end suite in tmux
-bun run build           # binaries for macOS arm64, macOS x64 and Linux x64
+bun run build           # binaries for macOS arm64, macOS x64 and Linux x64 (with a bytecode cache)
+bun run build --aot     # this machine's binary only, compiled to machine code (needs a Bun canary)
 ```
+
+`--aot` binaries start about 3.5x faster than a plain bundle (first paint ~67 ms vs ~234 ms on Linux x64;
+bytecode alone gets ~147 ms), but `--aot` can't cross-compile, so each platform must be built on its own OS.
